@@ -34,12 +34,25 @@ const CONFLICT_SCHEMAS = [
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
 
 /** GNOME workspace keys that Scanline appends to rather than clearing (§5.1). */
-const WORKSPACE_KEYS: Record<string, string[]> = {
+const DIRECTIONAL_WORKSPACE_KEYS: Record<string, string[]> = {
     'switch-to-workspace-right': ['<Control><Super>Right'],
     'switch-to-workspace-left': ['<Control><Super>Left'],
     'move-to-workspace-right': ['<Control><Shift><Super>Right'],
     'move-to-workspace-left': ['<Control><Shift><Super>Left'],
 };
+
+/** Highest workspace reachable with Super+N (Super+0 is reset-size). */
+export const MAX_NUMBERED_WORKSPACE = 9;
+
+/** Super+N / Super+Shift+N on GNOME's switch-to-workspace-N / move-to-workspace-N (§5.2). */
+function numberedWorkspaceKeys(): Record<string, string[]> {
+    const keys: Record<string, string[]> = {};
+    for (let n = 1; n <= MAX_NUMBERED_WORKSPACE; n++) {
+        keys[`switch-to-workspace-${n}`] = [`<Super>${n}`];
+        keys[`move-to-workspace-${n}`] = [`<Shift><Super>${n}`];
+    }
+    return keys;
+}
 
 type Backup = Record<string, Record<string, string[]>>;
 
@@ -71,9 +84,22 @@ export class KeybindingManager {
         return this._gsettingsCache.get(id) ?? null;
     }
 
+    /** The GNOME workspace keys Scanline currently wants to append to. */
+    private _workspaceKeys(): Record<string, string[]> {
+        const cfg = this._settings.config;
+        return {
+            ...(cfg.manageWorkspaceKeys ? DIRECTIONAL_WORKSPACE_KEYS : {}),
+            ...(cfg.numberedWorkspaceKeys ? numberedWorkspaceKeys() : {}),
+        };
+    }
+
+    /** Accelerators other owners must give up: our actions plus the workspace keys we add. */
     ourAccelerators(): string[] {
         const s = this._settings.gsettings;
-        return ACTIONS.flatMap(a => s.get_strv(`keybinding-${a}`));
+        return [
+            ...ACTIONS.flatMap(a => s.get_strv(`keybinding-${a}`)),
+            ...Object.values(this._workspaceKeys()).flat(),
+        ];
     }
 
     enable(handlers: Record<Action, () => void>): void {
@@ -105,14 +131,21 @@ export class KeybindingManager {
         this._gsettingsCache.clear();
     }
 
-    /** Re-run conflict clearing after the user rebinds one of our keys. */
+    /**
+     * Re-run conflict clearing after the user rebinds one of our keys or
+     * toggles a workspace-key setting. Our appended workspace keys come off
+     * first so restoring a backed-up GNOME key can't drop or duplicate them.
+     */
     refresh(): void {
+        this.removeWorkspaceKeys();
         this.restoreConflicts();
         this.clearConflicts();
+        this.addWorkspaceKeys();
     }
 
     clearConflicts(): void {
         const ours = this.ourAccelerators();
+        const workspaceKeys = this._workspaceKeys();
         const backup: Backup = {};
         const changes: [Gio.Settings, string, string[]][] = [];
         for (const id of CONFLICT_SCHEMAS) {
@@ -120,10 +153,11 @@ export class KeybindingManager {
             if (!settings)
                 continue;
             for (const key of strvKeys(settings)) {
-                if (id === WM_SCHEMA && key in WORKSPACE_KEYS)
-                    continue;
+                // A GNOME workspace key keeps the accelerators we append to it.
+                const own = id === WM_SCHEMA ? workspaceKeys[key] : undefined;
+                const theirs = own ? withoutAccels(ours, own) ?? ours : ours;
                 const values = settings.get_strv(key);
-                const filtered = withoutAccels(values, ours);
+                const filtered = withoutAccels(values, theirs);
                 if (!filtered)
                     continue;
                 (backup[id] ??= {})[key] = values;
@@ -156,17 +190,15 @@ export class KeybindingManager {
     }
 
     addWorkspaceKeys(): void {
-        if (!this._settings.config.manageWorkspaceKeys)
-            return;
         const wm = this._schema(WM_SCHEMA);
         if (!wm)
             return;
         const added = this._settings.getJson<Record<string, string[]>>('added-workspace-keys', {});
-        for (const [key, wanted] of Object.entries(WORKSPACE_KEYS)) {
+        for (const [key, wanted] of Object.entries(this._workspaceKeys())) {
             const result = appendMissing(wm.get_strv(key), wanted);
             if (result.added.length === 0)
                 continue;
-            added[key] = [...(added[key] ?? []), ...result.added];
+            added[key] = [...new Set([...(added[key] ?? []), ...result.added])];
             this._settings.setJson('added-workspace-keys', added);
             wm.set_strv(key, result.values);
         }

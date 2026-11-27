@@ -13,7 +13,7 @@ const PX_PER_VIEWPORT = 36;
 
 const MinimapButton = GObject.registerClass(
 class MinimapButton extends PanelMenu.Button {
-    _box!: St.BoxLayout;
+    declare _box: St.BoxLayout;
 
     _init() {
         super._init(0.5, 'Scanline', true);

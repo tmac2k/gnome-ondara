@@ -1,0 +1,161 @@
+// Numbered workspace buttons in the top bar, in place of GNOME's Activities
+// dots (§5.2). Shows the active workspace plus every workspace with windows.
+// Workspaces stay GNOME's: clicking a number activates that Meta.Workspace the
+// same way the stock indicator and overview thumbnails do, and clicking the
+// active number toggles the overview (what the Activities button did).
+
+import Clutter from 'gi://Clutter';
+import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+
+const ROLE = 'scanline-workspaces';
+
+/** Windows that make a workspace count as "occupied". */
+function counts(win: Meta.Window): boolean {
+    return !win.skip_taskbar && !win.is_on_all_workspaces() &&
+        win.get_window_type() !== Meta.WindowType.DESKTOP;
+}
+
+function isOccupied(ws: Meta.Workspace): boolean {
+    return ws.list_windows().some(counts);
+}
+
+const WorkspaceBarButton = GObject.registerClass(
+class WorkspaceBarButton extends PanelMenu.Button {
+    declare _box: St.BoxLayout;
+
+    _init() {
+        super._init(0.0, 'Workspaces', true);
+        this.add_style_class_name('scanline-workspaces');
+        this._box = new St.BoxLayout({
+            style_class: 'scanline-workspaces-box',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.add_child(this._box);
+    }
+
+    vfunc_scroll_event(event: Clutter.Event): boolean {
+        return Main.wm.handleWorkspaceScroll(event);
+    }
+
+    rebuild(overviewVisible: boolean) {
+        this._box.destroy_all_children();
+        const wm = global.workspace_manager;
+        const active = wm.get_active_workspace_index();
+        for (let i = 0; i < wm.get_n_workspaces(); i++) {
+            const ws = wm.get_workspace_by_index(i)!;
+            const occupied = isOccupied(ws);
+            if (i !== active && !occupied)
+                continue;
+            const classes = ['scanline-workspace'];
+            if (i === active)
+                classes.push('active');
+            if (occupied)
+                classes.push('occupied');
+            const button = new St.Button({
+                style_class: classes.join(' '),
+                label: String(i + 1),
+                y_align: Clutter.ActorAlign.CENTER,
+                can_focus: true,
+                accessible_name: `Workspace ${i + 1}`,
+            });
+            if (i === active && overviewVisible)
+                button.add_style_pseudo_class('checked');
+            button.connect('clicked', () => {
+                if (ws.index() === wm.get_active_workspace_index()) {
+                    if (Main.overview.shouldToggleByCornerOrButton())
+                        Main.overview.toggle();
+                } else {
+                    ws.activate(global.get_current_time());
+                }
+            });
+            this._box.add_child(button);
+        }
+    }
+});
+
+type WorkspaceBarButtonType = InstanceType<typeof WorkspaceBarButton>;
+
+export class WorkspaceBar {
+    private _button: WorkspaceBarButtonType | null = null;
+    private _signals: [{disconnect(id: number): void}, number][] = [];
+    private _wsSignals = new Map<Meta.Workspace, number[]>();
+
+    enable(): void {
+        if (this._button)
+            return;
+        this._button = new WorkspaceBarButton();
+        Main.panel.addToStatusArea(ROLE, this._button, 0, 'left');
+
+        const wm = global.workspace_manager;
+        const update = () => this._update();
+        this._connect(wm, 'active-workspace-changed', update);
+        this._connect(wm, 'workspace-added', () => this._trackWorkspaces());
+        this._connect(wm, 'workspace-removed', () => this._trackWorkspaces());
+        this._connect(wm, 'workspaces-reordered', update);
+        this._connect(Main.overview, 'showing', update);
+        this._connect(Main.overview, 'hiding', update);
+        // The panel re-shows Activities whenever the session mode changes
+        // (e.g. after unlocking), so hide it again afterwards. While locked,
+        // hide our buttons instead: the lock screen has no workspaces.
+        this._connect(Main.sessionMode, 'updated', () => this._syncVisibility());
+        this._trackWorkspaces();
+        this._syncVisibility();
+    }
+
+    disable(): void {
+        for (const [obj, id] of this._signals)
+            obj.disconnect(id);
+        this._signals = [];
+        this._untrackWorkspaces();
+        this._button?.destroy();
+        this._button = null;
+        const activities = Main.panel.statusArea.activities;
+        if (activities && Main.sessionMode.panel.left.includes('activities'))
+            activities.container.show();
+    }
+
+    private _syncVisibility(): void {
+        const locked = Main.sessionMode.isLocked;
+        if (this._button)
+            this._button.container.visible = !locked;
+        if (!locked)
+            Main.panel.statusArea.activities?.container.hide();
+    }
+
+    private _connect(obj: object, signal: string, cb: () => void): void {
+        const o = obj as {connect(s: string, cb: () => void): number; disconnect(id: number): void};
+        this._signals.push([o, o.connect(signal, cb)]);
+    }
+
+    /** Watch window-added/removed on every workspace (they change occupancy). */
+    private _trackWorkspaces(): void {
+        this._untrackWorkspaces();
+        const wm = global.workspace_manager;
+        for (let i = 0; i < wm.get_n_workspaces(); i++) {
+            const ws = wm.get_workspace_by_index(i)!;
+            this._wsSignals.set(ws, [
+                ws.connect('window-added', () => this._update()),
+                ws.connect('window-removed', () => this._update()),
+            ]);
+        }
+        this._update();
+    }
+
+    private _untrackWorkspaces(): void {
+        for (const [ws, ids] of this._wsSignals)
+            ids.forEach(id => ws.disconnect(id));
+        this._wsSignals.clear();
+    }
+
+    private _update(): void {
+        try {
+            this._button?.rebuild(Main.overview.visible);
+        } catch (e) {
+            logError(e as Error, '[Scanline] workspace bar');
+        }
+    }
+}

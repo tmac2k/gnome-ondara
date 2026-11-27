@@ -31,6 +31,10 @@ export interface Config {
     manageWorkspaceKeys: boolean;
     disableEdgeTiling: boolean;
     showIndicator: boolean;
+    numberedIndicator: boolean;
+    numberedWorkspaceKeys: boolean;
+    fixedWorkspaces: boolean;
+    workspaceCount: number;
     floatRules: FloatRule[];
 }
 
@@ -88,6 +92,10 @@ export class SettingsAdapter {
             manageWorkspaceKeys: s.get_boolean('manage-workspace-keys'),
             disableEdgeTiling: s.get_boolean('disable-edge-tiling'),
             showIndicator: s.get_boolean('show-indicator'),
+            numberedIndicator: s.get_boolean('numbered-workspace-indicator'),
+            numberedWorkspaceKeys: s.get_boolean('numbered-workspace-keys'),
+            fixedWorkspaces: s.get_boolean('fixed-workspaces'),
+            workspaceCount: s.get_int('workspace-count'),
             floatRules: rulesJson.trim() ? parseRules(rulesJson) : DEFAULT_FLOAT_RULES,
         };
     }
@@ -113,7 +121,7 @@ export class SettingsAdapter {
     }
 }
 
-const INTERNAL_KEYS = new Set(['saved-state', 'keybinding-backup', 'added-workspace-keys', 'edge-tiling-backup']);
+const INTERNAL_KEYS = new Set(['saved-state', 'keybinding-backup', 'added-workspace-keys', 'edge-tiling-backup', 'workspace-prefs-backup']);
 
 function isInternalKey(key: string): boolean {
     return INTERNAL_KEYS.has(key);

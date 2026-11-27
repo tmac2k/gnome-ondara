@@ -116,6 +116,25 @@
       <default>false</default>
       <summary>Show a minimap of the strip in the top bar</summary>
     </key>
+    <key name="numbered-workspace-indicator" type="b">
+      <default>true</default>
+      <summary>Replace the top-bar Activities dots with numbered workspace buttons</summary>
+      <description>Shows the active workspace and every workspace that has windows. Clicking a number switches to it; clicking the active one toggles the overview.</description>
+    </key>
+    <key name="numbered-workspace-keys" type="b">
+      <default>true</default>
+      <summary>Super+1..9 switch to workspace N, Super+Shift+1..9 move the window there</summary>
+      <description>Added to GNOME's own switch-to-workspace-N / move-to-workspace-N keys. Super+1..9 are taken from GNOME's dash app launching while enabled.</description>
+    </key>
+    <key name="fixed-workspaces" type="b">
+      <default>true</default>
+      <summary>Use a fixed number of workspaces instead of GNOME's dynamic workspaces</summary>
+    </key>
+    <key name="workspace-count" type="i">
+      <range min="1" max="12"/>
+      <default>9</default>
+      <summary>Number of workspaces when fixed-workspaces is on</summary>
+    </key>
     <key name="float-rules" type="s">
       <default>''</default>
       <summary>Float rules (JSON array); empty means the shipped defaults</summary>
@@ -134,6 +153,10 @@
     <key name="added-workspace-keys" type="s">
       <default>''</default>
       <summary>Internal: accelerators Scanline added to GNOME's workspace keys</summary>
+    </key>
+    <key name="workspace-prefs-backup" type="s">
+      <default>''</default>
+      <summary>Internal: GNOME dynamic-workspaces / num-workspaces before Scanline changed them</summary>
     </key>
     <key name="edge-tiling-backup" type="s">
       <default>''</default>

@@ -19,6 +19,8 @@ See [docs/SPEC.md](docs/SPEC.md) for the full product spec.
 | Ctrl+Super+Plus / Minus | Make the tile taller / shorter |
 | Ctrl+Super+Left / Right | Switch workspace (GNOME's own switcher) |
 | Ctrl+Shift+Super+Left / Right | Move the window to the previous / next workspace |
+| Super+1 … 9 | Switch to workspace N |
+| Super+Shift+1 … 9 | Move the window to workspace N (and follow it) |
 | Super+R | Cycle width presets (1/3, 1/2, 2/3, full) |
 | Super+F | Toggle "maximize column" |
 | Super+Shift+F | Toggle fullscreen |
@@ -30,6 +32,15 @@ See [docs/SPEC.md](docs/SPEC.md) for the full product spec.
 | Super+Shift+Alt+Left / Right | Move the window to the monitor on the left / right |
 
 You can rebind every key in the preferences window.
+
+## Numbered workspaces
+
+By default Scanline gives you nine fixed, numbered workspaces. The top-bar
+Activities dots become numbers showing the active workspace and every workspace
+with windows. Click a number to switch to it, or click the active one to open
+the overview. Super+1..9 take over from GNOME's "open the Nth dash app"
+shortcuts. Each of these can be turned off in the preferences, and GNOME's
+original settings come back when Scanline is disabled.
 
 ## Building
 
@@ -45,6 +56,11 @@ Scanline, installs it, and disables any conflicting tiling extensions. If
 Node.js 18+ is missing, it offers to install it with your package manager (apt,
 dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
 yourself first.
+
+To update after pulling or changing the code, run `scripts/install.sh` again.
+It rebuilds, replaces the installed copy, and keeps Scanline enabled. GNOME
+Shell keeps extension code in memory, so log out and back in (Wayland) or
+restart the shell with Alt+F2 → `r` (X11) to load the new version.
 
 For development, you need Node.js 18+ with npm, `glib-compile-schemas`, and
 `gnome-extensions`:

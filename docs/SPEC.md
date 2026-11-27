@@ -21,7 +21,7 @@ GNOME's window management is float-first with half-screen snapping. Tiling users
 - Replacing Mutter or running as a standalone compositor.
 - Supporting non-GNOME desktops (KDE, wlroots compositors, Cinnamon, Budgie, and so on).
 - A bar or panel replacement. GNOME's top bar stays.
-- A custom workspace model or workspace switcher. Scanline doesn't add, remove, rename, or animate workspaces itself.
+- A custom workspace model or workspace switcher. Scanline doesn't add, remove, rename, or animate workspaces itself. (The numbered workspaces of §5.2 are a view and key wiring on top of GNOME's own workspaces, plus GNOME's own fixed-workspace setting.)
 - Dwindle / BSP auto-tiling as the main layout. It is a possible v2 per-workspace mode (§10).
 
 ---
@@ -183,6 +183,16 @@ Everything GNOME does with workspaces keeps working unchanged:
 
 If another binding already owns one of these accelerators (for example, a tiling extension), it is handled like any other conflict in §12.2.
 
+### 5.2 Numbered workspaces
+
+Three independent settings, all on by default, all built on GNOME's real workspaces:
+
+| Setting | What it does |
+|---|---|
+| `numbered-workspace-indicator` | Hides the top-bar Activities button (the workspace dots) and puts numbered buttons in its place: the active workspace plus every workspace with windows (ignoring skip-taskbar and sticky windows). Clicking a number calls `Meta.Workspace.activate()`, like the stock indicator and overview thumbnails do. Clicking the active number toggles the overview, so the Activities click still works. Scrolling over it goes through `Main.wm.handleWorkspaceScroll()`. The panel re-shows Activities on every session-mode change, so Scanline hides it again on `Main.sessionMode` `updated`, and hides its own buttons while the screen is locked. On disable, Activities comes back. |
+| `numbered-workspace-keys` | Appends `<Super>N` to GNOME's `switch-to-workspace-N` and `<Shift><Super>N` to `move-to-workspace-N` (N = 1..9; Super+0 stays reset-size), the same way §5.1 appends the directional keys. GNOME's own handler does the switch, so a number beyond the workspace count does nothing. Super+1..9 are cleared from GNOME's dash (`switch-to-application-N`) and from Dash to Dock through the normal conflict path (§12.2), and restored on disable. |
+| `fixed-workspaces`, `workspace-count` | Sets `org.gnome.mutter dynamic-workspaces` to false and `org.gnome.desktop.wm.preferences num-workspaces` to the count (default 9). The user's values are saved to `workspace-prefs-backup` before the first change and restored on disable, like edge tiling. |
+
 ---
 
 ## 6. GNOME integration requirements
@@ -193,7 +203,7 @@ If another binding already owns one of these accelerators (for example, a tiling
 | **Alt+Tab / clicking a dock icon / notification activation** | Focusing a window that isn't in view (for any reason) scrolls the strip to it. |
 | **"Window is ready" / urgent windows** | Don't steal focus. Optionally show an edge indicator on the side where the urgent off-screen window is. |
 | **Lock screen / suspend** | Layout must survive locking. GNOME **disables extensions on lock** unless they declare the `unlock-dialog` session mode. Decision: declare it and stay inactive while locked, and also persist state (see §7). |
-| **Top bar** | Optional indicator showing a minimap of the strip (dots for columns, highlight for the viewport). Off by default. |
+| **Top bar** | Numbered workspace buttons in place of the Activities dots (§5.2), on by default. Optional indicator showing a minimap of the strip (dots for columns, highlight for the viewport), off by default. |
 | **Settings** | libadwaita preferences window (gaps, presets, scroll policy, keybindings, float rules, animations). |
 | **Animations** | Respect `org.gnome.desktop.interface enable-animations` and the Reduce Motion accessibility setting. |
 | **Accessibility** | Keyboard-only use is a goal anyway. Focus changes must announce through the normal GNOME focus path so Orca works, and nothing should break the magnifier. |
@@ -228,6 +238,8 @@ If another binding already owns one of these accelerators (for example, a tiling
 | `border-inactive-opacity` | d | 0.55 |
 | `border-on-floating` | b | false |
 | `manage-workspace-keys` | b | true (§5.1) |
+| `numbered-workspace-indicator`, `numbered-workspace-keys` | b | true, true (§5.2) |
+| `fixed-workspaces`, `workspace-count` | b, int (1–12) | true, 9 (§5.2) |
 | `float-rules` | a{sv} / JSON string | shipped defaults |
 | `keybinding-*` | as | per §4 (workspace switch/move keys excluded: they live in GNOME's own `org.gnome.desktop.wm.keybindings`, §5.1) |
 

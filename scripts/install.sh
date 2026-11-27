@@ -3,7 +3,7 @@
 # user's extensions directory, and turn off other tiling extensions that fight
 # Scanline over windows and Super+arrow keys.
 #
-#   scripts/install.sh                     build, install, disable conflicting extensions
+#   scripts/install.sh                     build, install (or update), disable conflicting extensions
 #   scripts/install.sh --keep-other-tilers don't disable other extensions
 #   scripts/install.sh --yes               answer yes to the Node.js install prompt
 set -euo pipefail
@@ -73,10 +73,39 @@ scripts/build.sh
 UUID=$(python3 -c 'import json; print(json.load(open("metadata.json"))["uuid"])')
 DEST="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$UUID"
 
+UPDATING=false
+[ -d "$DEST" ] && UPDATING=true
+
+# Copy next to the old version, then swap, so a failed copy never leaves a
+# half-installed extension behind.
+mkdir -p "$(dirname "$DEST")"
+STAGE="$DEST.new.$$"
+rm -rf "$STAGE"
+cp -r build/. "$STAGE/"
 rm -rf "$DEST"
-mkdir -p "$DEST"
-cp -r build/. "$DEST/"
-echo "Installed to $DEST"
+mv "$STAGE" "$DEST"
+if $UPDATING; then
+    echo "Updated $DEST"
+else
+    echo "Installed to $DEST"
+fi
+
+# Make sure Scanline is in GNOME's enabled list. Editing the setting directly
+# works even before the running shell knows about a brand-new extension
+# (`gnome-extensions enable` would fail then); it takes effect at next login.
+ENABLED_NOW=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
+if ! grep -qF "'$UUID'" <<< "$ENABLED_NOW"; then
+    NEW_LIST=$(python3 - "$ENABLED_NOW" "$UUID" <<'PY'
+import ast, sys
+raw, uuid = sys.argv[1], sys.argv[2]
+items = ast.literal_eval(raw.removeprefix('@as ').strip() or '[]')
+print(repr([*items, uuid]))
+PY
+)
+    if gsettings set org.gnome.shell enabled-extensions "$NEW_LIST" 2>/dev/null; then
+        echo "Enabled $UUID"
+    fi
+fi
 
 # Extensions that also tile windows and grab the same shortcuts.
 CONFLICTING=(
@@ -112,5 +141,11 @@ if [ ${#disabled[@]} -gt 0 ]; then
     done
 fi
 
+# GNOME Shell keeps an extension's code in memory once loaded, so the new
+# version only runs after the shell restarts.
 echo
-echo "Log out and back in (Wayland), then: gnome-extensions enable $UUID"
+if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
+    echo "Restart GNOME Shell to load it: press Alt+F2, type r, press Enter."
+else
+    echo "Log out and back in to load it (on Wayland GNOME Shell can't reload extension code in place)."
+fi

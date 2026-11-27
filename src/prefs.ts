@@ -177,6 +177,13 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
     behavior.add(spinRow(settings, 'animation-duration-ms', 'Animation duration', 0, 2000, 10, 'Milliseconds. Animations also follow GNOME\'s "Reduce Animation" setting.'));
     page.add(behavior);
 
+    const workspaces = group('Workspaces', 'Scanline changes GNOME\'s own workspace settings while enabled and restores them when disabled.');
+    workspaces.add(switchRow(settings, 'fixed-workspaces', 'Fixed number of workspaces', 'Instead of GNOME\'s dynamic workspaces, so workspace numbers stay put'));
+    const count = spinRow(settings, 'workspace-count', 'Number of workspaces', 1, 12, 1, 'Super+1..9 reach the first nine');
+    settings.bind('fixed-workspaces', count, 'sensitive', Gio.SettingsBindFlags.GET);
+    workspaces.add(count);
+    page.add(workspaces);
+
     return page;
 }
 
@@ -225,6 +232,8 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
     page.add(border);
 
     const bar = group('Top bar');
+    bar.add(switchRow(settings, 'numbered-workspace-indicator', 'Numbered workspaces',
+        'Replaces the Activities dots with workspace numbers. Shows the active workspace and those with windows; click the active one for the overview.'));
     bar.add(switchRow(settings, 'show-indicator', 'Strip minimap', 'Dots for columns, with the visible part highlighted'));
     page.add(bar);
 
@@ -250,6 +259,8 @@ function keyboardPage(settings: Gio.Settings): Adw.PreferencesPage {
     const gnome = group('GNOME integration');
     gnome.add(switchRow(settings, 'manage-workspace-keys', 'Ctrl+Super+Left/Right switch workspaces',
         'Adds these keys (and Ctrl+Shift+Super+Left/Right to move windows) to GNOME\'s own workspace shortcuts'));
+    gnome.add(switchRow(settings, 'numbered-workspace-keys', 'Super+1..9 switch to workspace N',
+        'Super+Shift+1..9 move the window there. Added to GNOME\'s own workspace shortcuts; takes Super+1..9 from the dash\'s app launching.'));
     gnome.add(switchRow(settings, 'disable-edge-tiling', 'Turn off GNOME edge tiling while enabled'));
     page.add(gnome);
 

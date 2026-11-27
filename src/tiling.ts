@@ -24,11 +24,13 @@ import {KeybindingManager, type Action} from './adapters/keybindings.js';
 import {ShellPatches, ShellState} from './adapters/overview.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import {classify, guard, isIgnorable, WindowTracker} from './adapters/windows.js';
+import {WorkspacePrefs} from './adapters/workspace-prefs.js';
 import {
     monitorInfo, neighborMonitor, StripRegistry, workAreaFor, type StripRef,
 } from './adapters/workspaces.js';
 import {FocusBorder} from './ui/border.js';
 import {Minimap} from './ui/indicator.js';
+import {WorkspaceBar} from './ui/workspace-bar.js';
 
 interface WinRec {
     win: Meta.Window;
@@ -75,6 +77,8 @@ export class TilingManager {
     private _patches = new ShellPatches();
     private _shell = new ShellState();
     private _minimap = new Minimap();
+    private _workspaceBar = new WorkspaceBar();
+    private _workspacePrefs: WorkspacePrefs;
     private _tracker: WindowTracker;
     private _recs = new Map<Meta.Window, WinRec>();
     private _byId = new Map<number, WinRec>();
@@ -96,6 +100,7 @@ export class TilingManager {
     constructor(settings: SettingsAdapter) {
         this._settings = settings;
         this._keybindings = new KeybindingManager(settings);
+        this._workspacePrefs = new WorkspacePrefs(settings);
         this._tracker = new WindowTracker({
             ready: w => this._onReady(w),
             unmanaging: w => this._onUnmanaging(w),
@@ -145,6 +150,9 @@ export class TilingManager {
 
         if (this._settings.config.showIndicator)
             this._minimap.enable();
+        if (this._settings.config.numberedIndicator)
+            this._workspaceBar.enable();
+        this._workspacePrefs.sync();
 
         this._createBorders();
 
@@ -173,6 +181,8 @@ export class TilingManager {
         this._patches.disable();
         this._shell.disable();
         this._minimap.disable();
+        this._workspaceBar.disable();
+        this._workspacePrefs.restore();
         this._borders.forEach(b => b.destroy());
         this._borders = [];
 
@@ -839,10 +849,18 @@ export class TilingManager {
         }
         switch (key) {
         case 'manage-workspace-keys':
-            if (cfg.manageWorkspaceKeys)
-                this._keybindings.addWorkspaceKeys();
+        case 'numbered-workspace-keys':
+            this._keybindings.refresh();
+            return;
+        case 'numbered-workspace-indicator':
+            if (cfg.numberedIndicator)
+                this._workspaceBar.enable();
             else
-                this._keybindings.removeWorkspaceKeys();
+                this._workspaceBar.disable();
+            return;
+        case 'fixed-workspaces':
+        case 'workspace-count':
+            this._workspacePrefs.sync();
             return;
         case 'disable-edge-tiling':
             if (cfg.disableEdgeTiling)
