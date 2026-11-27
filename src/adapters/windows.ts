@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
 import {matchRules, type FloatRule, type RuleMatch} from '../core/rules.js';
-import {appIds, hasTransientParent, windowActor, workspacesOnlyOnPrimary} from './compat.js';
+import {appIds, hasTransientParent, isAnyMaximized, windowActor, workspacesOnlyOnPrimary} from './compat.js';
 
 export type Classification =
     | {tile: true; rule: RuleMatch}
@@ -38,9 +38,23 @@ export function classify(win: Meta.Window, rules: FloatRule[]): Classification {
         return {tile: false, reason: 'above'};
     if (isSticky(win))
         return {tile: false, reason: 'sticky'};
-    if (!win.allows_resize())
+    if (!isResizable(win))
         return {tile: false, reason: 'fixed-size'};
     return {tile: true, rule};
+}
+
+/**
+ * Mutter's allows_resize() is false for any maximized or fullscreen window,
+ * so apps that start maximized (Chrome, Firefox restoring their last state)
+ * would look fixed-size. In those states, fall back to can_maximize(), which
+ * Mutter clears only when the size hints really pin the size.
+ */
+function isResizable(win: Meta.Window): boolean {
+    if (win.allows_resize())
+        return true;
+    if (isAnyMaximized(win) || win.fullscreen)
+        return win.can_maximize();
+    return false;
 }
 
 /** On all workspaces by request (not just because it's on a secondary monitor). */
