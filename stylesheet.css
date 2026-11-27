@@ -1,0 +1,27 @@
+/* Scanline */
+
+.scanline-minimap {
+  spacing: 2px;
+  padding: 0 4px;
+}
+
+.scanline-minimap-column {
+  height: 10px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.scanline-minimap-column.in-view {
+  background-color: rgba(255, 255, 255, 0.55);
+}
+
+.scanline-minimap-column.focused {
+  background-color: -st-accent-color;
+}
+
+.scanline-minimap-empty {
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}

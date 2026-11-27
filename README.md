@@ -1,2 +1,145 @@
-# scanline
-Window Manager for Linux
+# Scanline
+
+A scrollable-tiling window manager for GNOME Shell. Each workspace holds an
+endless horizontal strip of columns, a column can hold several stacked
+("tucked") windows, and the keyboard drives everything. It works the way
+PaperWM and niri do, inside stock GNOME (46–50, Wayland first).
+
+See [docs/SPEC.md](docs/SPEC.md) for the full product spec.
+
+## Keys
+
+| Keys | Action |
+|---|---|
+| Super+Left / Right | Focus the previous / next column |
+| Super+Up / Down | Focus the tile above / below |
+| Super+Shift+Left / Right | Move the window left / right, tucking it into neighbors and expelling it out of them |
+| Super+Shift+Up / Down | Move the window up / down inside its column |
+| Super+Plus / Minus | Make the column wider / narrower |
+| Ctrl+Super+Plus / Minus | Make the tile taller / shorter |
+| Ctrl+Super+Left / Right | Switch workspace (GNOME's own switcher) |
+| Ctrl+Shift+Super+Left / Right | Move the window to the previous / next workspace |
+| Super+R | Cycle width presets (1/3, 1/2, 2/3, full) |
+| Super+F | Toggle "maximize column" |
+| Super+Shift+F | Toggle fullscreen |
+| Super+C | Center the column |
+| Super+T | Toggle floating |
+| Super+0 | Reset column width and tile heights |
+| Super+Home / End | Focus the first / last column |
+| Super+Period / Comma | Focus the monitor on the right / left |
+| Super+Shift+Alt+Left / Right | Move the window to the monitor on the left / right |
+
+You can rebind every key in the preferences window.
+
+## Building
+
+To install from a fresh clone:
+
+```sh
+scripts/install.sh
+```
+
+This script installs Node.js only if you agree. Node is needed only to compile
+the TypeScript; the installed extension doesn't use it. The script then builds
+Scanline, installs it, and disables any conflicting tiling extensions. If
+Node.js 18+ is missing, it offers to install it with your package manager (apt,
+dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
+yourself first.
+
+For development, you need Node.js 18+ with npm, `glib-compile-schemas`, and
+`gnome-extensions`:
+
+```sh
+npm install
+npm test             # unit tests for the pure layout engine (Vitest)
+npm run typecheck    # tsc against @girs GNOME typings
+npm run build        # compile to build/
+npm run install-ext  # same as scripts/install.sh
+npm run pack         # zip for extensions.gnome.org, written to dist/
+```
+
+On Wayland the Shell only loads a newly installed extension after you log
+out and back in. After that:
+
+```sh
+gnome-extensions enable scanline@tmac2k.github.io
+```
+
+### Testing in a nested Shell
+
+```sh
+npm run install-ext
+scripts/nested.sh
+```
+
+This starts `gnome-shell --devkit` on GNOME 49+, which needs the Mutter devkit
+(Ubuntu package `mutter-dev-bin`), or `--nested --wayland` on 46–48. The
+nested session keeps its settings in a separate dconf database, so it can't
+change your real session. To follow the logs, run `journalctl -f -o cat /usr/bin/gnome-shell`.
+
+## Conflicts
+
+Other tiling extensions fight Scanline over windows and Super+arrow keys.
+`scripts/install.sh` disables any it finds enabled and prints how to turn
+each back on: **Tiling Assistant** (on by default on Ubuntu), PaperWM, Forge,
+Pop Shell, Tiling Shell and gTile. To leave them alone, run
+`scripts/install.sh --keep-other-tilers`. Scanline warns
+you if one of them is still enabled, and won't start at all while PaperWM is
+enabled.
+
+On enable, Scanline does four things to GNOME's settings:
+
+- Removes its own accelerators from any GNOME shortcut that uses them. For
+  example, Super+Left is normally `toggle-tiled-left`.
+- Adds Ctrl+Super+Left/Right to GNOME's `switch-to-workspace-*` keys, and
+  Ctrl+Shift+Super+Left/Right to `move-to-workspace-*`.
+- Turns off edge tiling.
+- Saves a backup of everything it changed to its own GSettings.
+
+On disable it restores all of it. It also restores leftover backups on the
+next enable, in case the Shell crashed.
+
+## Layout
+
+```
+src/
+  extension.ts        enable()/disable()
+  tiling.ts           TilingManager: wires Mutter events and keys to the model
+  core/               pure: no gi:// imports, unit-tested in Node
+    model.ts          Strip / Column / Tile, serialization
+    ops.ts            focus, tuck/expel, swap, resize, insert/remove
+    layout.ts         model + work area -> target rects + scroll; off-screen parking
+    rules.ts          float rules, width specs
+    accel.ts          accelerator normalization for conflict handling
+  adapters/
+    apply.ts          target rects -> move_resize_frame + actor translation animation
+    windows.ts        window classification and signal tracking
+    workspaces.ts     strips per workspace × monitor
+    keybindings.ts    our keys, conflicts, workspace keys, edge tiling
+    overview.ts       workspace-switch animation patch, overview/lock state
+    settings.ts       typed GSettings
+    compat.ts         feature-detected Mutter API differences
+  ui/
+    border.ts         focus border
+    indicator.ts      optional top-bar minimap
+  prefs.ts            libadwaita preferences
+schemas/              GSettings schema
+```
+
+### Off-screen windows
+
+Mutter keeps at least `clamp(width/4, 10, 75)` px of every window on screen.
+Scanline handles this by "parking" a window whose target position Mutter would
+clamp. The real frame stays inside the monitor and the window actor is
+translated, so the window still appears where the layout wants it. A window
+that's fully off-screen is hidden. A window that would spill onto a
+neighboring monitor is clipped to its own monitor, and its frame never leaves
+that monitor, so Mutter never reassigns it. Scrolling animates the actor
+translation.
+
+## Known limitations
+
+- Window-capture screen sharing may show off-screen windows as black or stale.
+- Restoring the layout after logging out and back in isn't implemented yet
+  (v1.1). It is kept across disable/enable and screen locks.
+- Tabbed columns (Super+W) and a custom overview layout are on the roadmap (§10).

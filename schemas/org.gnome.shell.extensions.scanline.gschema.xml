@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="scanline">
+  <enum id="org.gnome.shell.extensions.scanline.ScrollPolicy">
+    <value nick="minimal" value="0"/>
+    <value nick="center-focused" value="1"/>
+    <value nick="center-on-overflow" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.scanline.NewWindowPosition">
+    <value nick="after-focused" value="0"/>
+    <value nick="end" value="1"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.scanline.MoveMode">
+    <value nick="tuck" value="0"/>
+    <value nick="swap" value="1"/>
+  </enum>
+
+  <schema id="org.gnome.shell.extensions.scanline" path="/org/gnome/shell/extensions/scanline/">
+    <!-- Layout -->
+    <key name="gap" type="i">
+      <range min="0" max="100"/>
+      <default>8</default>
+      <summary>Gap between columns and tiles (px)</summary>
+    </key>
+    <key name="outer-margin" type="i">
+      <range min="0" max="200"/>
+      <default>8</default>
+      <summary>Margin around the strip (px)</summary>
+    </key>
+    <key name="width-presets" type="as">
+      <default>['0.333', '0.5', '0.667', '1.0']</default>
+      <summary>Column width presets cycled by Super+R</summary>
+      <description>Fractions of the viewport ("0.5"), percentages ("50%") or pixels ("800px").</description>
+    </key>
+    <key name="default-column-width" type="s">
+      <default>'0.5'</default>
+      <summary>Width of new columns</summary>
+    </key>
+    <key name="scroll-policy" enum="org.gnome.shell.extensions.scanline.ScrollPolicy">
+      <default>'minimal'</default>
+      <summary>How the viewport scrolls to the focused column</summary>
+    </key>
+    <key name="new-window-position" enum="org.gnome.shell.extensions.scanline.NewWindowPosition">
+      <default>'after-focused'</default>
+      <summary>Where new windows open</summary>
+    </key>
+    <key name="move-mode" enum="org.gnome.shell.extensions.scanline.MoveMode">
+      <default>'tuck'</default>
+      <summary>Super+Shift+Left/Right behavior: tuck (consume/expel) or swap columns</summary>
+    </key>
+    <key name="consume-at-same-row" type="b">
+      <default>false</default>
+      <summary>When tucking into a column, insert at the same row instead of at the bottom</summary>
+    </key>
+    <key name="focus-wrap" type="b">
+      <default>false</default>
+      <summary>Wrap focus at the strip and column edges</summary>
+    </key>
+    <key name="overflow-to-workspace" type="b">
+      <default>false</default>
+      <summary>Super+Left/Right at the strip's end continues onto the adjacent monitor</summary>
+    </key>
+    <key name="keep-minimized-slot" type="b">
+      <default>false</default>
+      <summary>Keep the slot of minimized windows</summary>
+    </key>
+    <key name="animation-duration-ms" type="i">
+      <range min="0" max="2000"/>
+      <default>200</default>
+      <summary>Animation duration (ms)</summary>
+    </key>
+    <key name="resize-step" type="d">
+      <range min="0.01" max="0.5"/>
+      <default>0.1</default>
+      <summary>Super+Plus/Minus step as a fraction of the viewport width</summary>
+    </key>
+
+    <!-- Focus border -->
+    <key name="border-width" type="i">
+      <range min="0" max="20"/>
+      <default>3</default>
+      <summary>Focus border width (px), 0 disables it</summary>
+    </key>
+    <key name="border-color" type="s">
+      <default>'accent'</default>
+      <summary>Focus border color: 'accent' or a CSS color</summary>
+    </key>
+    <key name="border-radius" type="i">
+      <range min="0" max="50"/>
+      <default>0</default>
+      <summary>Focus border corner radius (px)</summary>
+    </key>
+    <key name="border-inactive-opacity" type="d">
+      <range min="0" max="1"/>
+      <default>0.55</default>
+      <summary>Opacity of the border on monitors without focus</summary>
+    </key>
+    <key name="border-on-floating" type="b">
+      <default>false</default>
+      <summary>Draw the focus border around floating windows</summary>
+    </key>
+    <key name="border-on-maximized-column" type="b">
+      <default>false</default>
+      <summary>Draw the focus border around a maximized column</summary>
+    </key>
+
+    <!-- Integration -->
+    <key name="manage-workspace-keys" type="b">
+      <default>true</default>
+      <summary>Add Ctrl+Super+Left/Right to GNOME's workspace switch keys</summary>
+    </key>
+    <key name="disable-edge-tiling" type="b">
+      <default>true</default>
+      <summary>Turn off GNOME edge tiling while Scanline is enabled</summary>
+    </key>
+    <key name="show-indicator" type="b">
+      <default>false</default>
+      <summary>Show a minimap of the strip in the top bar</summary>
+    </key>
+    <key name="float-rules" type="s">
+      <default>''</default>
+      <summary>Float rules (JSON array); empty means the shipped defaults</summary>
+      <description>Each rule: {"app": regex, "title": regex, "action": "float"|"tile", "width": "0.5"|"800px"}.</description>
+    </key>
+
+    <!-- Internal state (crash-safe backups) -->
+    <key name="saved-state" type="s">
+      <default>''</default>
+      <summary>Internal: serialized layout for disable/enable cycles</summary>
+    </key>
+    <key name="keybinding-backup" type="s">
+      <default>''</default>
+      <summary>Internal: GNOME keybindings cleared by Scanline</summary>
+    </key>
+    <key name="added-workspace-keys" type="s">
+      <default>''</default>
+      <summary>Internal: accelerators Scanline added to GNOME's workspace keys</summary>
+    </key>
+    <key name="edge-tiling-backup" type="s">
+      <default>''</default>
+      <summary>Internal: edge-tiling value before Scanline changed it</summary>
+    </key>
+
+    <!-- Keybindings (§4) -->
+    <key name="keybinding-focus-left" type="as"><default><![CDATA[['<Super>Left']]]></default><summary>Focus previous column</summary></key>
+    <key name="keybinding-focus-right" type="as"><default><![CDATA[['<Super>Right']]]></default><summary>Focus next column</summary></key>
+    <key name="keybinding-focus-up" type="as"><default><![CDATA[['<Super>Up']]]></default><summary>Focus tile above</summary></key>
+    <key name="keybinding-focus-down" type="as"><default><![CDATA[['<Super>Down']]]></default><summary>Focus tile below</summary></key>
+    <key name="keybinding-move-left" type="as"><default><![CDATA[['<Super><Shift>Left']]]></default><summary>Move window left (tuck)</summary></key>
+    <key name="keybinding-move-right" type="as"><default><![CDATA[['<Super><Shift>Right']]]></default><summary>Move window right (tuck)</summary></key>
+    <key name="keybinding-move-up" type="as"><default><![CDATA[['<Super><Shift>Up']]]></default><summary>Move window up in column</summary></key>
+    <key name="keybinding-move-down" type="as"><default><![CDATA[['<Super><Shift>Down']]]></default><summary>Move window down in column</summary></key>
+    <key name="keybinding-grow" type="as"><default><![CDATA[['<Super>equal', '<Super>plus', '<Super>KP_Add']]]></default><summary>Make column wider</summary></key>
+    <key name="keybinding-shrink" type="as"><default><![CDATA[['<Super>minus', '<Super>KP_Subtract']]]></default><summary>Make column narrower</summary></key>
+    <key name="keybinding-grow-height" type="as"><default><![CDATA[['<Control><Super>equal', '<Control><Super>plus', '<Control><Super>KP_Add']]]></default><summary>Make tile taller</summary></key>
+    <key name="keybinding-shrink-height" type="as"><default><![CDATA[['<Control><Super>minus', '<Control><Super>KP_Subtract']]]></default><summary>Make tile shorter</summary></key>
+    <key name="keybinding-cycle-width" type="as"><default><![CDATA[['<Super>r']]]></default><summary>Cycle column width presets</summary></key>
+    <key name="keybinding-maximize-column" type="as"><default><![CDATA[['<Super>f']]]></default><summary>Toggle maximize column</summary></key>
+    <key name="keybinding-fullscreen" type="as"><default><![CDATA[['<Super><Shift>f']]]></default><summary>Toggle fullscreen</summary></key>
+    <key name="keybinding-center-column" type="as"><default><![CDATA[['<Super>c']]]></default><summary>Center the focused column</summary></key>
+    <key name="keybinding-toggle-float" type="as"><default><![CDATA[['<Super>t']]]></default><summary>Toggle floating</summary></key>
+    <key name="keybinding-reset-size" type="as"><default><![CDATA[['<Super>0']]]></default><summary>Reset column width and tile heights</summary></key>
+    <key name="keybinding-focus-first" type="as"><default><![CDATA[['<Super>Home']]]></default><summary>Focus first column</summary></key>
+    <key name="keybinding-focus-last" type="as"><default><![CDATA[['<Super>End']]]></default><summary>Focus last column</summary></key>
+    <key name="keybinding-focus-monitor-right" type="as"><default><![CDATA[['<Super>period']]]></default><summary>Focus monitor to the right</summary></key>
+    <key name="keybinding-focus-monitor-left" type="as"><default><![CDATA[['<Super>comma']]]></default><summary>Focus monitor to the left</summary></key>
+    <key name="keybinding-move-monitor-right" type="as"><default><![CDATA[['<Super><Shift><Alt>Right']]]></default><summary>Move window to the monitor on the right</summary></key>
+    <key name="keybinding-move-monitor-left" type="as"><default><![CDATA[['<Super><Shift><Alt>Left']]]></default><summary>Move window to the monitor on the left</summary></key>
+  </schema>
+</schemalist>
