@@ -189,7 +189,7 @@ Three independent settings, all on by default, all built on GNOME's real workspa
 
 | Setting | What it does |
 |---|---|
-| `numbered-workspace-indicator` | Hides the top-bar Activities button (the workspace dots) and puts numbered buttons in its place: the active workspace plus every workspace with windows (ignoring skip-taskbar and sticky windows). Clicking a number calls `Meta.Workspace.activate()`, like the stock indicator and overview thumbnails do. Clicking the active number toggles the overview, so the Activities click still works. Scrolling over it goes through `Main.wm.handleWorkspaceScroll()`. The panel re-shows Activities on every session-mode change, so Scanline hides it again on `Main.sessionMode` `updated`, and hides its own buttons while the screen is locked. On disable, Activities comes back. |
+| `numbered-workspace-indicator` | Hides the top-bar Activities button (the workspace dots) and puts numbered buttons (rounded-square outlines) in its place: workspaces 1..`always-shown-workspaces` (default 5), the active workspace, and every workspace with windows (ignoring skip-taskbar and sticky windows). Clicking a number calls `Meta.Workspace.activate()`, like the stock indicator and overview thumbnails do. Clicking the active number toggles the overview, so the Activities click still works. Scrolling over it goes through `Main.wm.handleWorkspaceScroll()`. The panel re-shows Activities on every session-mode change, so Scanline hides it again on `Main.sessionMode` `updated`, and hides its own buttons while the screen is locked. On disable, Activities comes back. |
 | `numbered-workspace-keys` | Appends `<Super>N` to GNOME's `switch-to-workspace-N` and `<Shift><Super>N` to `move-to-workspace-N` (N = 1..9; Super+0 stays reset-size), the same way §5.1 appends the directional keys. GNOME's own handler does the switch, so a number beyond the workspace count does nothing. Super+1..9 are cleared from GNOME's dash (`switch-to-application-N`) and from Dash to Dock through the normal conflict path (§12.2), and restored on disable. |
 | `fixed-workspaces`, `workspace-count` | Sets `org.gnome.mutter dynamic-workspaces` to false and `org.gnome.desktop.wm.preferences num-workspaces` to the count (default 9). The user's values are saved to `workspace-prefs-backup` before the first change and restored on disable, like edge tiling. |
 
@@ -239,6 +239,7 @@ Three independent settings, all on by default, all built on GNOME's real workspa
 | `border-on-floating` | b | false |
 | `manage-workspace-keys` | b | true (§5.1) |
 | `numbered-workspace-indicator`, `numbered-workspace-keys` | b | true, true (§5.2) |
+| `always-shown-workspaces` | i | 5, range 0–12 (§5.2) |
 | `fixed-workspaces`, `workspace-count` | b, int (1–12) | true, 9 (§5.2) |
 | `float-rules` | a{sv} / JSON string | shipped defaults |
 | `keybinding-*` | as | per §4 (workspace switch/move keys excluded: they live in GNOME's own `org.gnome.desktop.wm.keybindings`, §5.1) |

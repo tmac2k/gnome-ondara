@@ -1,5 +1,6 @@
 // Numbered workspace buttons in the top bar, in place of GNOME's Activities
-// dots (§5.2). Shows the active workspace plus every workspace with windows.
+// dots (§5.2). Shows the first N workspaces (always-shown-workspaces), the
+// active one, and every workspace with windows.
 // Workspaces stay GNOME's: clicking a number activates that Meta.Workspace the
 // same way the stock indicator and overview thumbnails do, and clicking the
 // active number toggles the overview (what the Activities button did).
@@ -41,14 +42,14 @@ class WorkspaceBarButton extends PanelMenu.Button {
         return Main.wm.handleWorkspaceScroll(event);
     }
 
-    rebuild(overviewVisible: boolean) {
+    rebuild(overviewVisible: boolean, alwaysShown: number) {
         this._box.destroy_all_children();
         const wm = global.workspace_manager;
         const active = wm.get_active_workspace_index();
         for (let i = 0; i < wm.get_n_workspaces(); i++) {
             const ws = wm.get_workspace_by_index(i)!;
             const occupied = isOccupied(ws);
-            if (i !== active && !occupied)
+            if (i !== active && !occupied && i >= alwaysShown)
                 continue;
             const classes = ['scanline-workspace'];
             if (i === active)
@@ -80,9 +81,18 @@ class WorkspaceBarButton extends PanelMenu.Button {
 type WorkspaceBarButtonType = InstanceType<typeof WorkspaceBarButton>;
 
 export class WorkspaceBar {
+    private _alwaysShown: () => number;
     private _button: WorkspaceBarButtonType | null = null;
     private _signals: [{disconnect(id: number): void}, number][] = [];
     private _wsSignals = new Map<Meta.Workspace, number[]>();
+
+    constructor(alwaysShown: () => number) {
+        this._alwaysShown = alwaysShown;
+    }
+
+    refresh(): void {
+        this._update();
+    }
 
     enable(): void {
         if (this._button)
@@ -153,7 +163,7 @@ export class WorkspaceBar {
 
     private _update(): void {
         try {
-            this._button?.rebuild(Main.overview.visible);
+            this._button?.rebuild(Main.overview.visible, this._alwaysShown());
         } catch (e) {
             logError(e as Error, '[Scanline] workspace bar');
         }

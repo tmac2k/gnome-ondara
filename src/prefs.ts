@@ -233,7 +233,10 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
 
     const bar = group('Top bar');
     bar.add(switchRow(settings, 'numbered-workspace-indicator', 'Numbered workspaces',
-        'Replaces the Activities dots with workspace numbers. Shows the active workspace and those with windows; click the active one for the overview.'));
+        'Replaces the Activities dots with workspace numbers. Shows the first few, the active one, and those with windows; click the active one for the overview.'));
+    const shown = spinRow(settings, 'always-shown-workspaces', 'Always show workspaces', 0, 12, 1, 'Workspaces 1..N stay in the bar even when empty');
+    settings.bind('numbered-workspace-indicator', shown, 'sensitive', Gio.SettingsBindFlags.GET);
+    bar.add(shown);
     bar.add(switchRow(settings, 'show-indicator', 'Strip minimap', 'Dots for columns, with the visible part highlighted'));
     page.add(bar);
 

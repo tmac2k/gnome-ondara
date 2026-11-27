@@ -77,7 +77,7 @@ export class TilingManager {
     private _patches = new ShellPatches();
     private _shell = new ShellState();
     private _minimap = new Minimap();
-    private _workspaceBar = new WorkspaceBar();
+    private _workspaceBar: WorkspaceBar;
     private _workspacePrefs: WorkspacePrefs;
     private _tracker: WindowTracker;
     private _recs = new Map<Meta.Window, WinRec>();
@@ -101,6 +101,7 @@ export class TilingManager {
         this._settings = settings;
         this._keybindings = new KeybindingManager(settings);
         this._workspacePrefs = new WorkspacePrefs(settings);
+        this._workspaceBar = new WorkspaceBar(() => settings.config.alwaysShownWorkspaces);
         this._tracker = new WindowTracker({
             ready: w => this._onReady(w),
             unmanaging: w => this._onUnmanaging(w),
@@ -857,6 +858,9 @@ export class TilingManager {
                 this._workspaceBar.enable();
             else
                 this._workspaceBar.disable();
+            return;
+        case 'always-shown-workspaces':
+            this._workspaceBar.refresh();
             return;
         case 'fixed-workspaces':
         case 'workspace-count':

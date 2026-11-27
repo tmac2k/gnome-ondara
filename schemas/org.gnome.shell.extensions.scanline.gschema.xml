@@ -121,6 +121,11 @@
       <summary>Replace the top-bar Activities dots with numbered workspace buttons</summary>
       <description>Shows the active workspace and every workspace that has windows. Clicking a number switches to it; clicking the active one toggles the overview.</description>
     </key>
+    <key name="always-shown-workspaces" type="i">
+      <range min="0" max="12"/>
+      <default>5</default>
+      <summary>Workspaces 1..N always appear in the top bar, even when empty</summary>
+    </key>
     <key name="numbered-workspace-keys" type="b">
       <default>true</default>
       <summary>Super+1..9 switch to workspace N, Super+Shift+1..9 move the window there</summary>

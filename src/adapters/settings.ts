@@ -32,6 +32,7 @@ export interface Config {
     disableEdgeTiling: boolean;
     showIndicator: boolean;
     numberedIndicator: boolean;
+    alwaysShownWorkspaces: number;
     numberedWorkspaceKeys: boolean;
     fixedWorkspaces: boolean;
     workspaceCount: number;
@@ -93,6 +94,7 @@ export class SettingsAdapter {
             disableEdgeTiling: s.get_boolean('disable-edge-tiling'),
             showIndicator: s.get_boolean('show-indicator'),
             numberedIndicator: s.get_boolean('numbered-workspace-indicator'),
+            alwaysShownWorkspaces: s.get_int('always-shown-workspaces'),
             numberedWorkspaceKeys: s.get_boolean('numbered-workspace-keys'),
             fixedWorkspaces: s.get_boolean('fixed-workspaces'),
             workspaceCount: s.get_int('workspace-count'),

@@ -29,19 +29,21 @@
 /* Numbered workspaces (replaces the Activities dots) */
 
 .scanline-workspaces-box {
-  spacing: 2px;
+  spacing: 4px;
 }
 
 .scanline-workspace {
-  min-width: 18px;
-  padding: 0 4px;
-  border-radius: 99px;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
   font-weight: bold;
   text-align: center;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .scanline-workspace.occupied {
+  border-color: rgba(255, 255, 255, 0.75);
   color: rgba(255, 255, 255, 0.9);
 }
 
@@ -50,10 +52,11 @@
 }
 
 .scanline-workspace.active {
+  border-color: -st-accent-color;
   color: -st-accent-fg-color;
   background-color: -st-accent-color;
 }
 
 .scanline-workspace.active:checked {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  border-color: rgba(255, 255, 255, 0.8);
 }

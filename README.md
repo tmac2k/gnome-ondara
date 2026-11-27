@@ -36,8 +36,9 @@ You can rebind every key in the preferences window.
 ## Numbered workspaces
 
 By default Scanline gives you nine fixed, numbered workspaces. The top-bar
-Activities dots become numbers showing the active workspace and every workspace
-with windows. Click a number to switch to it, or click the active one to open
+Activities dots become outlined numbers showing workspaces 1–5, the active
+workspace, and every workspace with windows. Change the "always show" count in
+the preferences. Click a number to switch to it, or click the active one to open
 the overview. Super+1..9 take over from GNOME's "open the Nth dash app"
 shortcuts. Each of these can be turned off in the preferences, and GNOME's
 original settings come back when Scanline is disabled.
