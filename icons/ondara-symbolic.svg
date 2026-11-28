@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Placeholder Ondara mark: a wave inside a ring. Symbolic icon: GNOME Shell
-     recolors it by forcing fill on every path, so use filled shapes only — no
-     strokes (a stroke-only path gets filled and shows up as stray blobs). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Placeholder Ondara mark: a dot inside a ring. Symbolic icon: GNOME Shell
+       recolors it by forcing fill on every path, so use filled shapes only — no
+       strokes (a stroke-only path gets filled and shows up as stray blobs).
+       Keep this comment inside <svg>: a long comment before the <svg> tag stops
+       gdk-pixbuf from recognising the file as SVG, and the icon draws nothing. -->
   <path fill="#2e3436" fill-rule="evenodd" d="M8 0.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 0 1 0-15zm0 1.75a5.75 5.75 0 1 0 0 11.5a5.75 5.75 0 0 0 0-11.5z"/>
-  <path fill="#2e3436" d="M4.25 9.07L4.38 8.89L4.49 8.74L4.60 8.62L4.71 8.51L4.81 8.42L4.90 8.35L4.98 8.29L5.05 8.25L5.11 8.23L5.16 8.21L5.21 8.20L5.25 8.20L5.29 8.20L5.34 8.21L5.39 8.23L5.45 8.25L5.52 8.29L5.60 8.35L5.69 8.42L5.79 8.51L5.90 8.62L6.01 8.74L6.12 8.89L6.25 9.07L6.40 9.27L6.56 9.48L6.72 9.67L6.89 9.84L7.07 10.00L7.25 10.15L7.45 10.28L7.65 10.39L7.86 10.48L8.09 10.54L8.32 10.59L8.55 10.60L8.78 10.59L9.01 10.54L9.24 10.48L9.45 10.39L9.65 10.28L9.85 10.15L10.03 10.00L10.21 9.84L10.38 9.67L10.54 9.48L10.70 9.27L10.85 9.06L10.98 8.88L11.09 8.73L11.19 8.61L11.29 8.50L11.37 8.42L11.44 8.36L11.50 8.31L11.54 8.29L11.56 8.27L11.57 8.27L11.57 8.27L11.55 8.27L11.52 8.27L11.50 8.27L11.49 8.27L11.49 8.27L11.50 8.27L11.52 8.29L11.55 8.31L11.60 8.34L11.65 8.39L11.70 8.44L11.77 8.50L11.84 8.57A0.8 0.8 0 0 0 12.96 7.43L12.88 7.35L12.80 7.27L12.71 7.19L12.61 7.11L12.51 7.03L12.39 6.95L12.27 6.87L12.13 6.80L11.97 6.74L11.80 6.70L11.62 6.68L11.43 6.68L11.24 6.70L11.05 6.75L10.88 6.83L10.71 6.91L10.56 7.02L10.41 7.14L10.26 7.27L10.12 7.41L9.98 7.57L9.83 7.75L9.69 7.94L9.55 8.14L9.42 8.31L9.31 8.46L9.20 8.58L9.09 8.69L8.99 8.78L8.90 8.85L8.82 8.91L8.75 8.95L8.69 8.97L8.64 8.99L8.59 9.00L8.55 9.00L8.51 9.00L8.46 8.99L8.41 8.97L8.35 8.95L8.28 8.91L8.20 8.85L8.11 8.78L8.01 8.69L7.90 8.58L7.79 8.46L7.68 8.31L7.55 8.13L7.40 7.93L7.24 7.72L7.08 7.53L6.91 7.36L6.73 7.20L6.55 7.05L6.35 6.92L6.15 6.81L5.94 6.72L5.71 6.66L5.48 6.61L5.25 6.60L5.02 6.61L4.79 6.66L4.56 6.72L4.35 6.81L4.15 6.92L3.95 7.05L3.77 7.20L3.59 7.36L3.42 7.53L3.26 7.72L3.10 7.93L2.95 8.13A0.8 0.8 0 0 0 4.25 9.07Z"/>
+  <circle fill="#2e3436" cx="8" cy="8" r="1.75"/>
 </svg>
