@@ -31,7 +31,7 @@ export class FocusBorder {
     constructor(config: Config) {
         this._config = config;
         this._widget = new St.Widget({
-            name: 'scanline-focus-border',
+            name: 'ondara-focus-border',
             reactive: false,
             can_focus: false,
             visible: false,

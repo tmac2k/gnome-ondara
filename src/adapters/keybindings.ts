@@ -33,7 +33,7 @@ const CONFLICT_SCHEMAS = [
 
 const WM_SCHEMA = 'org.gnome.desktop.wm.keybindings';
 
-/** GNOME workspace keys that Scanline appends to rather than clearing (§5.1). */
+/** GNOME workspace keys that Ondara appends to rather than clearing (§5.1). */
 const DIRECTIONAL_WORKSPACE_KEYS: Record<string, string[]> = {
     'switch-to-workspace-right': ['<Control><Super>Right'],
     'switch-to-workspace-left': ['<Control><Super>Left'],
@@ -84,7 +84,7 @@ export class KeybindingManager {
         return this._gsettingsCache.get(id) ?? null;
     }
 
-    /** The GNOME workspace keys Scanline currently wants to append to. */
+    /** The GNOME workspace keys Ondara currently wants to append to. */
     private _workspaceKeys(): Record<string, string[]> {
         const cfg = this._settings.config;
         return {
@@ -117,7 +117,7 @@ export class KeybindingManager {
             if (result !== Meta.KeyBindingAction.NONE)
                 this._registered.push(name);
             else
-                log(`[Scanline] could not register keybinding ${name}`);
+                log(`[Ondara] could not register keybinding ${name}`);
         }
     }
 
@@ -182,7 +182,7 @@ export class KeybindingManager {
                 try {
                     settings.set_strv(key, values);
                 } catch (e) {
-                    logError(e as Error, `[Scanline] restoring ${id} ${key}`);
+                    logError(e as Error, `[Ondara] restoring ${id} ${key}`);
                 }
             }
         }

@@ -1,4 +1,4 @@
-// Fixed workspace count (§5.2). GNOME still owns the workspaces: Scanline only
+// Fixed workspace count (§5.2). GNOME still owns the workspaces: Ondara only
 // flips GNOME's own dynamic-workspaces / num-workspaces settings while enabled,
 // and puts back what the user had on disable (crash-safe, like edge tiling).
 
@@ -20,7 +20,7 @@ export class WorkspacePrefs {
         this._settings = settings;
     }
 
-    /** Apply (or undo) the fixed workspace count to match Scanline's settings. */
+    /** Apply (or undo) the fixed workspace count to match Ondara's settings. */
     sync(): void {
         const cfg = this._settings.config;
         if (!cfg.fixedWorkspaces) {
@@ -52,7 +52,7 @@ export class WorkspacePrefs {
                 this._wm.set_int('num-workspaces', backup.count);
                 this._mutter.set_boolean('dynamic-workspaces', backup.dynamic);
             } catch (e) {
-                logError(e as Error, '[Scanline] restoring workspace settings');
+                logError(e as Error, '[Ondara] restoring workspace settings');
             }
             this._settings.setJson('workspace-prefs-backup', null);
         }

@@ -53,6 +53,23 @@ describe('computeLayout', () => {
         expect(l.scroll).toBe(0);
     });
 
+    it('centers a lone column narrower than the viewport', () => {
+        const opts = {...OPTS, centerSingleColumn: true};
+        const l = computeLayout(stripOf([0.5]), WA, opts);
+        const r = l.tiles[0].rect;
+        expect(r.x - 8).toBe(8 + 1904 - (r.x + r.width));
+        // Off: stays at the left margin.
+        expect(computeLayout(stripOf([0.5]), WA, OPTS).tiles[0].rect.x).toBe(8);
+        // Full width: unaffected.
+        expect(computeLayout(stripOf([1]), WA, opts).tiles[0].rect.x).toBe(8);
+    });
+
+    it('lays two columns out from the left even with single-column centering', () => {
+        const l = computeLayout(stripOf([0.333, 0.333]), WA, {...OPTS, centerSingleColumn: true});
+        expect(l.scroll).toBe(0);
+        expect(l.tiles[0].rect.x).toBe(8);
+    });
+
     it('splits stacked columns vertically', () => {
         const s = stripOf([0.5]);
         s.columns[0].tiles.push({id: 9, weight: 1});

@@ -1,4 +1,4 @@
-// Shell integration hooks (§6, §12.10). The only monkey-patches Scanline makes
+// Shell integration hooks (§6, §12.10). The only monkey-patches Ondara makes
 // live here, are feature-detected, and are fully reverted on disable.
 
 import Meta from 'gi://Meta';

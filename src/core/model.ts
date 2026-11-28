@@ -1,4 +1,4 @@
-// Pure data model for Scanline strips. No gi:// imports allowed in core/.
+// Pure data model for Ondara strips. No gi:// imports allowed in core/.
 
 /** Opaque window identity. In the Shell this is Meta.Window.get_stable_sequence(). */
 export type WinId = number;
@@ -17,6 +17,11 @@ export interface Column {
     focusedRow: number;
     /** "Maximize column": temporarily full viewport width. */
     maximized: boolean;
+    /**
+     * Set when the column was widened automatically because its window opened
+     * alone on the strip. The next new window shrinks it back to the default.
+     */
+    autoWidened?: boolean;
 }
 
 export interface Strip {

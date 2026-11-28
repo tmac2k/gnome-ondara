@@ -14,6 +14,7 @@ export interface Config {
     widthPresets: number[];
     defaultColumnWidth: number;
     scrollPolicy: ScrollPolicy;
+    centerSingleColumn: boolean;
     newWindowPosition: NewWindowPosition;
     moveMode: MoveMode;
     consumeAtSameRow: boolean;
@@ -56,7 +57,7 @@ export class SettingsAdapter {
                 try {
                     l(key);
                 } catch (e) {
-                    logError(e as Error, '[Scanline] settings listener');
+                    logError(e as Error, '[Ondara] settings listener');
                 }
             }
         });
@@ -76,6 +77,7 @@ export class SettingsAdapter {
             widthPresets: parsePresets(s.get_strv('width-presets')),
             defaultColumnWidth: parseWidth(s.get_string('default-column-width'), 0) ?? 0.5,
             scrollPolicy: s.get_string('scroll-policy') as ScrollPolicy,
+            centerSingleColumn: s.get_boolean('center-single-column'),
             newWindowPosition: s.get_string('new-window-position') as NewWindowPosition,
             moveMode: s.get_string('move-mode') as MoveMode,
             consumeAtSameRow: s.get_boolean('consume-at-same-row'),

@@ -1,4 +1,4 @@
-# Scanline
+# Ondara
 
 A scrollable-tiling window manager for GNOME Shell. Each workspace holds an
 endless horizontal strip of columns, a column can hold several stacked
@@ -35,13 +35,13 @@ You can rebind every key in the preferences window.
 
 ## Numbered workspaces
 
-By default Scanline gives you nine fixed, numbered workspaces. The top-bar
+By default Ondara gives you nine fixed, numbered workspaces. The top-bar
 Activities dots become outlined numbers showing workspaces 1–5, the active
 workspace, and every workspace with windows. Change the "always show" count in
 the preferences. Click a number to switch to it, or click the active one to open
 the overview. Super+1..9 take over from GNOME's "open the Nth dash app"
 shortcuts. Each of these can be turned off in the preferences, and GNOME's
-original settings come back when Scanline is disabled.
+original settings come back when Ondara is disabled.
 
 ## Building
 
@@ -53,13 +53,13 @@ scripts/install.sh
 
 This script installs Node.js only if you agree. Node is needed only to compile
 the TypeScript; the installed extension doesn't use it. The script then builds
-Scanline, installs it, and disables any conflicting tiling extensions. If
+Ondara, installs it, and disables any conflicting tiling extensions. If
 Node.js 18+ is missing, it offers to install it with your package manager (apt,
 dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
 yourself first.
 
 To update after pulling or changing the code, run `scripts/install.sh` again.
-It rebuilds, replaces the installed copy, and keeps Scanline enabled. GNOME
+It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
 Shell keeps extension code in memory, so log out and back in (Wayland) or
 restart the shell with Alt+F2 → `r` (X11) to load the new version.
 
@@ -79,7 +79,7 @@ On Wayland the Shell only loads a newly installed extension after you log
 out and back in. After that:
 
 ```sh
-gnome-extensions enable scanline@tmac2k.github.io
+gnome-extensions enable ondara@tmac2k.github.io
 ```
 
 ### Testing in a nested Shell
@@ -96,15 +96,15 @@ change your real session. To follow the logs, run `journalctl -f -o cat /usr/bin
 
 ## Conflicts
 
-Other tiling extensions fight Scanline over windows and Super+arrow keys.
+Other tiling extensions fight Ondara over windows and Super+arrow keys.
 `scripts/install.sh` disables any it finds enabled and prints how to turn
 each back on: **Tiling Assistant** (on by default on Ubuntu), PaperWM, Forge,
 Pop Shell, Tiling Shell and gTile. To leave them alone, run
-`scripts/install.sh --keep-other-tilers`. Scanline warns
+`scripts/install.sh --keep-other-tilers`. Ondara warns
 you if one of them is still enabled, and won't start at all while PaperWM is
 enabled.
 
-On enable, Scanline does four things to GNOME's settings:
+On enable, Ondara does four things to GNOME's settings:
 
 - Removes its own accelerators from any GNOME shortcut that uses them. For
   example, Super+Left is normally `toggle-tiled-left`.
@@ -146,7 +146,7 @@ schemas/              GSettings schema
 ### Off-screen windows
 
 Mutter keeps at least `clamp(width/4, 10, 75)` px of every window on screen.
-Scanline handles this by "parking" a window whose target position Mutter would
+Ondara handles this by "parking" a window whose target position Mutter would
 clamp. The real frame stays inside the monitor and the window actor is
 translated, so the window still appears where the layout wants it. A window
 that's fully off-screen is hidden. A window that would spill onto a

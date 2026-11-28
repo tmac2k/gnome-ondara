@@ -12,7 +12,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-const ROLE = 'scanline-workspaces';
+const ROLE = 'ondara-workspaces';
 
 /** Windows that make a workspace count as "occupied". */
 function counts(win: Meta.Window): boolean {
@@ -30,9 +30,9 @@ class WorkspaceBarButton extends PanelMenu.Button {
 
     _init() {
         super._init(0.0, 'Workspaces', true);
-        this.add_style_class_name('scanline-workspaces');
+        this.add_style_class_name('ondara-workspaces');
         this._box = new St.BoxLayout({
-            style_class: 'scanline-workspaces-box',
+            style_class: 'ondara-workspaces-box',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.add_child(this._box);
@@ -51,7 +51,7 @@ class WorkspaceBarButton extends PanelMenu.Button {
             const occupied = isOccupied(ws);
             if (i !== active && !occupied && i >= alwaysShown)
                 continue;
-            const classes = ['scanline-workspace'];
+            const classes = ['ondara-workspace'];
             if (i === active)
                 classes.push('active');
             if (occupied)
@@ -165,7 +165,7 @@ export class WorkspaceBar {
         try {
             this._button?.rebuild(Main.overview.visible, this._alwaysShown());
         } catch (e) {
-            logError(e as Error, '[Scanline] workspace bar');
+            logError(e as Error, '[Ondara] workspace bar');
         }
     }
 }

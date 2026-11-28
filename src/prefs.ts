@@ -1,4 +1,4 @@
-// Scanline preferences (libadwaita, §6 "Settings").
+// Ondara preferences (libadwaita, §6 "Settings").
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
@@ -48,7 +48,7 @@ const CONFLICTING: Record<string, string> = {
     'gTile@vibou': 'gTile',
 };
 
-export default class ScanlinePreferences extends ExtensionPreferences {
+export default class OndaraPreferences extends ExtensionPreferences {
     async fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {
         const settings = this.getSettings();
         window.set_default_size(720, 760);
@@ -162,6 +162,7 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
         ['center-focused', 'Always center the focused column'],
         ['center-on-overflow', 'Center when scrolling is needed'],
     ]));
+    behavior.add(switchRow(settings, 'center-single-column', 'Center a single window', 'A lone column narrower than the screen sits in the middle instead of at the left edge'));
     behavior.add(enumRow(settings, 'new-window-position', 'New windows open', [
         ['after-focused', 'Right of the focused column'],
         ['end', 'At the end of the strip'],
@@ -177,7 +178,7 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
     behavior.add(spinRow(settings, 'animation-duration-ms', 'Animation duration', 0, 2000, 10, 'Milliseconds. Animations also follow GNOME\'s "Reduce Animation" setting.'));
     page.add(behavior);
 
-    const workspaces = group('Workspaces', 'Scanline changes GNOME\'s own workspace settings while enabled and restores them when disabled.');
+    const workspaces = group('Workspaces', 'Ondara changes GNOME\'s own workspace settings while enabled and restores them when disabled.');
     workspaces.add(switchRow(settings, 'fixed-workspaces', 'Fixed number of workspaces', 'Instead of GNOME\'s dynamic workspaces, so workspace numbers stay put'));
     const count = spinRow(settings, 'workspace-count', 'Number of workspaces', 1, 12, 1, 'Super+1..9 reach the first nine');
     settings.bind('fixed-workspaces', count, 'sensitive', Gio.SettingsBindFlags.GET);
@@ -251,7 +252,7 @@ function keyboardPage(settings: Gio.Settings): Adw.PreferencesPage {
         const warn = group('');
         const row = new Adw.ActionRow({
             title: 'Conflicting extension enabled',
-            subtitle: `${conflicts.join(', ')} also tiles windows and grabs Super+arrow keys. Disable it in the Extensions app for Scanline to work reliably.`,
+            subtitle: `${conflicts.join(', ')} also tiles windows and grabs Super+arrow keys. Disable it in the Extensions app for Ondara to work reliably.`,
         });
         row.add_prefix(new Gtk.Image({icon_name: 'dialog-warning-symbolic'}));
         row.add_css_class('warning');

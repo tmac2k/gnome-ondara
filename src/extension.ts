@@ -1,4 +1,4 @@
-// Scanline: scrollable-tiling window manager for GNOME Shell.
+// Ondara: scrollable-tiling window manager for GNOME Shell.
 // enable()/disable() own the whole lifecycle; nothing is created at import time (§12.12).
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -6,7 +6,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {SettingsAdapter} from './adapters/settings.js';
 import {TilingManager} from './tiling.js';
 
-export default class ScanlineExtension extends Extension {
+export default class OndaraExtension extends Extension {
     private _settings: SettingsAdapter | null = null;
     private _manager: TilingManager | null = null;
 
@@ -16,7 +16,7 @@ export default class ScanlineExtension extends Extension {
         try {
             this._manager.enable();
         } catch (e) {
-            logError(e as Error, '[Scanline] enable failed');
+            logError(e as Error, '[Ondara] enable failed');
             this.disable();
             throw e;
         }
@@ -24,7 +24,7 @@ export default class ScanlineExtension extends Extension {
 
     // `unlock-dialog` is declared in metadata.json so locking the screen
     // doesn't tear down and rebuild every strip (§12.3). While locked,
-    // Scanline's keybindings are inactive (they only run in NORMAL/OVERVIEW
+    // Ondara's keybindings are inactive (they only run in NORMAL/OVERVIEW
     // action modes) and the focus border is hidden.
     disable(): void {
         try {

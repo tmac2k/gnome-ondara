@@ -1,10 +1,10 @@
 {
-  "uuid": "scanline@tmac2k.github.io",
-  "name": "Scanline",
+  "uuid": "ondara@tmac2k.github.io",
+  "name": "Ondara",
   "description": "Scrollable-tiling window manager for GNOME. Windows live on an endless horizontal strip per workspace, columns can hold stacked windows, and everything is driven from the keyboard.\n\nThis extension declares the unlock-dialog session mode so that locking the screen doesn't destroy and rebuild the window layout. While the screen is locked it does nothing: its keybindings are inactive and the focus border is hidden.",
   "shell-version": ["46", "47", "48", "49", "50"],
-  "url": "https://github.com/tmac2k/scanline",
-  "settings-schema": "org.gnome.shell.extensions.scanline",
+  "url": "https://github.com/tmac2k/gnome-ondara",
+  "settings-schema": "org.gnome.shell.extensions.ondara",
   "session-modes": ["user", "unlock-dialog"],
   "version-name": "0.1.0"
 }

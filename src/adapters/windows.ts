@@ -10,7 +10,7 @@ export type Classification =
     | {tile: true; rule: RuleMatch}
     | {tile: false; reason: string};
 
-/** Windows Scanline never touches at all (not even as floating). */
+/** Windows Ondara never touches at all (not even as floating). */
 export function isIgnorable(win: Meta.Window): boolean {
     if (win.is_override_redirect())
         return true;
@@ -94,11 +94,11 @@ export function guard<A extends unknown[]>(
         try {
             fn(...args);
         } catch (e) {
-            logError(e as Error, `[Scanline] ${what}`);
+            logError(e as Error, `[Ondara] ${what}`);
             try {
                 onError?.(...args);
             } catch (e2) {
-                logError(e2 as Error, `[Scanline] ${what} (recovery)`);
+                logError(e2 as Error, `[Ondara] ${what} (recovery)`);
             }
         }
     };

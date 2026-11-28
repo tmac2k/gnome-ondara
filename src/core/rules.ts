@@ -26,7 +26,7 @@ export const DEFAULT_FLOAT_RULES: FloatRule[] = [
     {app: '^(org\\.gnome\\.Calculator|gnome-calculator)$', action: 'float'},
     {title: '^Picture[- ]in[- ][Pp]icture$', action: 'float'},
     {app: '^(gcr-prompter|org\\.gnome\\.keyring.*|pinentry.*|polkit-gnome-authentication-agent-1|org\\.kde\\.polkit-kde-authentication-agent-1)$', action: 'float'},
-    {app: '^(org\\.gnome\\.Shell\\.Extensions|org\\.gnome\\.Extensions)$', title: '.*Preferences|Scanline', action: 'float'},
+    {app: '^(org\\.gnome\\.Shell\\.Extensions|org\\.gnome\\.Extensions)$', title: '.*Preferences|Ondara', action: 'float'},
     {app: '^(com\\.rastersoft\\.ding|ding)$', action: 'float'},
 ];
 

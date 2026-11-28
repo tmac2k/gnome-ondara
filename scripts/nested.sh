@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Run a nested GNOME Shell with Scanline enabled (§12.4).
-# Settings are isolated in a separate dconf database ("scanline-nested"), so
+# Run a nested GNOME Shell with Ondara enabled (§12.4).
+# Settings are isolated in a separate dconf database ("ondara-nested"), so
 # nothing here touches your real session's settings or enabled extensions.
 # Run `npm run install-ext` first.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UUID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])' "$ROOT/metadata.json")
 
-PROFILE_DIR="${XDG_RUNTIME_DIR:-/tmp}/scanline-nested"
+PROFILE_DIR="${XDG_RUNTIME_DIR:-/tmp}/ondara-nested"
 mkdir -p "$PROFILE_DIR"
-printf 'user-db:scanline-nested\n' > "$PROFILE_DIR/profile"
+printf 'user-db:ondara-nested\n' > "$PROFILE_DIR/profile"
 export DCONF_PROFILE="$PROFILE_DIR/profile"
 
 export MUTTER_DEBUG_DUMMY_MODE_SPECS=${MUTTER_DEBUG_DUMMY_MODE_SPECS:-1920x1080}

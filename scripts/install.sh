@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build Scanline (installing Node.js first if you agree), install it into the
+# Build Ondara (installing Node.js first if you agree), install it into the
 # user's extensions directory, and turn off other tiling extensions that fight
-# Scanline over windows and Super+arrow keys.
+# Ondara over windows and Super+arrow keys.
 #
 #   scripts/install.sh                     build, install (or update), disable conflicting extensions
 #   scripts/install.sh --keep-other-tilers don't disable other extensions
@@ -36,7 +36,7 @@ node_ok() {
 
 if ! node_ok; then
     cmd=$(node_install_cmd)
-    echo "Building Scanline needs Node.js 18 or newer with npm, and it isn't installed."
+    echo "Building Ondara needs Node.js 18 or newer with npm, and it isn't installed."
     if [ -z "$cmd" ]; then
         echo "Install Node.js 18+ and npm with your package manager, then run this script again." >&2
         exit 1
@@ -90,7 +90,39 @@ else
     echo "Installed to $DEST"
 fi
 
-# Make sure Scanline is in GNOME's enabled list. Editing the setting directly
+# ---- Migrate from the old name (Scanline) ----
+# Carry the settings over, including the internal backups of GNOME's own
+# settings, so disabling Ondara later still restores what the user had
+# before Scanline changed it. Then remove the old copy and its enabled entry.
+OLD_UUID=scanline@tmac2k.github.io
+OLD_DEST="$(dirname "$DEST")/$OLD_UUID"
+OLD_PATH=/org/gnome/shell/extensions/scanline/
+NEW_PATH=/org/gnome/shell/extensions/ondara/
+if command -v dconf >/dev/null; then
+    old_conf=$(dconf dump "$OLD_PATH" 2>/dev/null || true)
+    if [ -n "$old_conf" ] && [ -z "$(dconf dump "$NEW_PATH" 2>/dev/null || true)" ]; then
+        dconf load "$NEW_PATH" <<< "$old_conf" && dconf reset -f "$OLD_PATH" &&
+            echo "Moved Scanline settings to Ondara"
+    fi
+fi
+ENABLED_NOW=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
+if grep -qF "'$OLD_UUID'" <<< "$ENABLED_NOW"; then
+    NEW_LIST=$(python3 - "$ENABLED_NOW" "$OLD_UUID" <<'PY'
+import ast, sys
+raw, uuid = sys.argv[1], sys.argv[2]
+items = ast.literal_eval(raw.removeprefix('@as ').strip() or '[]')
+print(repr([i for i in items if i != uuid]))
+PY
+)
+    gsettings set org.gnome.shell enabled-extensions "$NEW_LIST" 2>/dev/null &&
+        echo "Removed $OLD_UUID from enabled extensions"
+fi
+if [ -d "$OLD_DEST" ]; then
+    rm -rf "$OLD_DEST"
+    echo "Removed old install $OLD_DEST"
+fi
+
+# Make sure Ondara is in GNOME's enabled list. Editing the setting directly
 # works even before the running shell knows about a brand-new extension
 # (`gnome-extensions enable` would fail then); it takes effect at next login.
 ENABLED_NOW=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
@@ -124,7 +156,7 @@ disabled=()
 for uuid in "${CONFLICTING[@]}"; do
     if grep -qxF "$uuid" <<< "$enabled"; then
         if $KEEP_OTHERS; then
-            echo "Warning: $uuid is enabled and will conflict with Scanline."
+            echo "Warning: $uuid is enabled and will conflict with Ondara."
         elif gnome-extensions disable "$uuid"; then
             disabled+=("$uuid")
         else

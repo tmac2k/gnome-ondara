@@ -21,6 +21,8 @@ export interface LayoutOptions {
     noEdgeClamp?: boolean;
     /** Force the focused column to be centered (Super+C). */
     centerFocused?: boolean;
+    /** Center a lone column that is narrower than the viewport. */
+    centerSingleColumn?: boolean;
 }
 
 export interface ColumnLayout {
@@ -138,6 +140,10 @@ function computeScroll(
         return 0;
 
     const center = focused.x + focused.width / 2 - viewWidth / 2;
+    // A lone column narrower than the viewport sits in the middle (as niri's
+    // always-center-single-column). With two or more, normal rules apply.
+    if (opts.centerSingleColumn && columns.length === 1 && focused.width < viewWidth)
+        return center;
     if (opts.centerFocused)
         return opts.noEdgeClamp ? center : clampEdges(center, totalWidth, viewWidth, focused);
 

@@ -16,9 +16,9 @@ class MinimapButton extends PanelMenu.Button {
     declare _box: St.BoxLayout;
 
     _init() {
-        super._init(0.5, 'Scanline', true);
+        super._init(0.5, 'Ondara', true);
         this._box = new St.BoxLayout({
-            style_class: 'scanline-minimap',
+            style_class: 'ondara-minimap',
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.add_child(this._box);
@@ -27,7 +27,7 @@ class MinimapButton extends PanelMenu.Button {
     update(strip: Strip | null, layout: LayoutResult | null) {
         this._box.destroy_all_children();
         if (!strip || !layout || strip.columns.length === 0) {
-            this._box.add_child(new St.Widget({style_class: 'scanline-minimap-empty'}));
+            this._box.add_child(new St.Widget({style_class: 'ondara-minimap-empty'}));
             return;
         }
         const scale = PX_PER_VIEWPORT / layout.usable.width;
@@ -35,7 +35,7 @@ class MinimapButton extends PanelMenu.Button {
         const viewR = layout.scroll + layout.usable.width;
         layout.columns.forEach((c, i) => {
             const inView = c.x + c.width > viewL + 1 && c.x < viewR - 1;
-            const classes = ['scanline-minimap-column'];
+            const classes = ['ondara-minimap-column'];
             if (inView)
                 classes.push('in-view');
             if (i === strip.focusedCol)
@@ -57,7 +57,7 @@ export class Minimap {
         if (this._button)
             return;
         this._button = new MinimapButton();
-        Main.panel.addToStatusArea('scanline-minimap', this._button, 1, 'left');
+        Main.panel.addToStatusArea('ondara-minimap', this._button, 1, 'left');
     }
 
     update(strip: Strip | null, layout: LayoutResult | null): void {

@@ -1,29 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="scanline">
-  <enum id="org.gnome.shell.extensions.scanline.ScrollPolicy">
+<schemalist gettext-domain="ondara">
+  <enum id="org.gnome.shell.extensions.ondara.ScrollPolicy">
     <value nick="minimal" value="0"/>
     <value nick="center-focused" value="1"/>
     <value nick="center-on-overflow" value="2"/>
   </enum>
-  <enum id="org.gnome.shell.extensions.scanline.NewWindowPosition">
+  <enum id="org.gnome.shell.extensions.ondara.NewWindowPosition">
     <value nick="after-focused" value="0"/>
     <value nick="end" value="1"/>
   </enum>
-  <enum id="org.gnome.shell.extensions.scanline.MoveMode">
+  <enum id="org.gnome.shell.extensions.ondara.MoveMode">
     <value nick="tuck" value="0"/>
     <value nick="swap" value="1"/>
   </enum>
 
-  <schema id="org.gnome.shell.extensions.scanline" path="/org/gnome/shell/extensions/scanline/">
+  <schema id="org.gnome.shell.extensions.ondara" path="/org/gnome/shell/extensions/ondara/">
     <!-- Layout -->
     <key name="gap" type="i">
       <range min="0" max="100"/>
-      <default>8</default>
+      <default>16</default>
       <summary>Gap between columns and tiles (px)</summary>
     </key>
     <key name="outer-margin" type="i">
       <range min="0" max="200"/>
-      <default>8</default>
+      <default>16</default>
       <summary>Margin around the strip (px)</summary>
     </key>
     <key name="width-presets" type="as">
@@ -35,15 +35,19 @@
       <default>'0.5'</default>
       <summary>Width of new columns</summary>
     </key>
-    <key name="scroll-policy" enum="org.gnome.shell.extensions.scanline.ScrollPolicy">
+    <key name="scroll-policy" enum="org.gnome.shell.extensions.ondara.ScrollPolicy">
       <default>'minimal'</default>
       <summary>How the viewport scrolls to the focused column</summary>
     </key>
-    <key name="new-window-position" enum="org.gnome.shell.extensions.scanline.NewWindowPosition">
+    <key name="center-single-column" type="b">
+      <default>true</default>
+      <summary>Center a lone column that is narrower than the viewport</summary>
+    </key>
+    <key name="new-window-position" enum="org.gnome.shell.extensions.ondara.NewWindowPosition">
       <default>'after-focused'</default>
       <summary>Where new windows open</summary>
     </key>
-    <key name="move-mode" enum="org.gnome.shell.extensions.scanline.MoveMode">
+    <key name="move-mode" enum="org.gnome.shell.extensions.ondara.MoveMode">
       <default>'tuck'</default>
       <summary>Super+Shift+Left/Right behavior: tuck (consume/expel) or swap columns</summary>
     </key>
@@ -110,7 +114,7 @@
     </key>
     <key name="disable-edge-tiling" type="b">
       <default>true</default>
-      <summary>Turn off GNOME edge tiling while Scanline is enabled</summary>
+      <summary>Turn off GNOME edge tiling while Ondara is enabled</summary>
     </key>
     <key name="show-indicator" type="b">
       <default>false</default>
@@ -153,19 +157,19 @@
     </key>
     <key name="keybinding-backup" type="s">
       <default>''</default>
-      <summary>Internal: GNOME keybindings cleared by Scanline</summary>
+      <summary>Internal: GNOME keybindings cleared by Ondara</summary>
     </key>
     <key name="added-workspace-keys" type="s">
       <default>''</default>
-      <summary>Internal: accelerators Scanline added to GNOME's workspace keys</summary>
+      <summary>Internal: accelerators Ondara added to GNOME's workspace keys</summary>
     </key>
     <key name="workspace-prefs-backup" type="s">
       <default>''</default>
-      <summary>Internal: GNOME dynamic-workspaces / num-workspaces before Scanline changed them</summary>
+      <summary>Internal: GNOME dynamic-workspaces / num-workspaces before Ondara changed them</summary>
     </key>
     <key name="edge-tiling-backup" type="s">
       <default>''</default>
-      <summary>Internal: edge-tiling value before Scanline changed it</summary>
+      <summary>Internal: edge-tiling value before Ondara changed it</summary>
     </key>
 
     <!-- Keybindings (§4) -->

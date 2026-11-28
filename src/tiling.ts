@@ -121,8 +121,8 @@ export class TilingManager {
 
     enable(): void {
         if (PAPERWM_UUIDS.some(isExtensionActive)) {
-            Main.notify('Scanline is inactive',
-                'PaperWM is enabled. Scanline and PaperWM cannot run at the same time; disable PaperWM and re-enable Scanline.');
+            Main.notify('Ondara is inactive',
+                'PaperWM is enabled. Ondara and PaperWM cannot run at the same time; disable PaperWM and re-enable Ondara.');
             return;
         }
         this._enabled = true;
@@ -224,9 +224,9 @@ export class TilingManager {
             .filter(([uuid]) => isExtensionActive(uuid))
             .map(([, name]) => name);
         if (active.length > 0) {
-            Main.notify('Scanline: conflicting extension enabled',
+            Main.notify('Ondara: conflicting extension enabled',
                 `${[...new Set(active)].join(', ')} also manages window tiling and keyboard shortcuts. ` +
-                'Disable it for Scanline to work reliably.');
+                'Disable it for Ondara to work reliably.');
         }
     }
 
@@ -345,8 +345,20 @@ export class TilingManager {
         if (rec.ref || !ref)
             return;
         const cfg = this._settings.config;
-        const width = this._ruleWidth(rec.win, ref) ?? cfg.defaultColumnWidth;
         const strip = ref.strip;
+        const ruleWidth = this._ruleWidth(rec.win, ref);
+        // A window opening alone fills the viewport (minus the outer margin);
+        // once a second window arrives, an auto-widened column goes back to
+        // the default width so both fit side by side.
+        const alone = strip.columns.length === 0;
+        const width = ruleWidth ?? (alone ? 1 : cfg.defaultColumnWidth);
+        if (!alone) {
+            for (const c of strip.columns) {
+                if (c.autoWidened && c.width >= 0.999 && !c.maximized)
+                    c.width = cfg.defaultColumnWidth;
+                c.autoWidened = false;
+            }
+        }
         const focused = global.display.focus_window === rec.win;
         if (focused) {
             ops.insertWindow(strip, rec.id, width, cfg.newWindowPosition);
@@ -356,6 +368,11 @@ export class TilingManager {
             const index = cfg.newWindowPosition === 'end' || strip.focusedCol < 0
                 ? strip.columns.length : strip.focusedCol + 1;
             ops.insertColumnAt(strip, rec.id, width, index, false);
+        }
+        if (alone && ruleWidth === null) {
+            const pos = findWindow(strip, rec.id);
+            if (pos)
+                strip.columns[pos.col].autoWidened = true;
         }
         rec.ref = ref;
         if (focused)
@@ -380,7 +397,7 @@ export class TilingManager {
         const rec = this._recs.get(win);
         if (!rec)
             return;
-        log(`[Scanline] unmanaging window "${win.get_title()}" after an error`);
+        log(`[Ondara] unmanaging window "${win.get_title()}" after an error`);
         rec.userFloat = true;
         try {
             this._untile(rec);
@@ -397,6 +414,7 @@ export class TilingManager {
             gap: cfg.gap,
             outerMargin: cfg.outerMargin,
             scrollPolicy: cfg.scrollPolicy,
+            centerSingleColumn: cfg.centerSingleColumn,
             centerFocused: opts.center,
             noEdgeClamp: opts.center,
         });
@@ -835,6 +853,7 @@ export class TilingManager {
         const cfg = this._settings.config;
         return computeLayout(ref.strip, workAreaFor(ref), {
             gap: cfg.gap, outerMargin: cfg.outerMargin, scrollPolicy: cfg.scrollPolicy,
+            centerSingleColumn: cfg.centerSingleColumn,
         });
     }
 

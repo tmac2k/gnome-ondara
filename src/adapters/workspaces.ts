@@ -1,5 +1,5 @@
 // Strips per (workspace × monitor), following GNOME's workspaces (§5).
-// Scanline never activates workspaces itself; it only reacts.
+// Ondara never activates workspaces itself; it only reacts.
 
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';

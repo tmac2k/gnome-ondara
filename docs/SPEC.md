@@ -1,4 +1,4 @@
-# Scanline — Product Spec
+# Ondara — Product Spec
 
 **Status:** Draft v0.2 · 2026-11-27
 **One-liner:** A scrollable-tiling window manager for GNOME. Windows live on an endless horizontal strip per workspace, columns can hold stacked ("tucked") windows, and the whole thing is driven from the keyboard.
@@ -7,21 +7,21 @@
 
 ## 1. Background and goals
 
-GNOME's window management is float-first with half-screen snapping. Tiling users either leave GNOME (Hyprland, Sway, niri) or bolt on extensions that fight the shell. Scanline brings the **scrolling-columns** model (PaperWM, niri, Omarchy's Hyprland scrolling setup, OmniWM on macOS) to stock GNOME, without giving up GNOME's shell, settings, accessibility, and app ecosystem.
+GNOME's window management is float-first with half-screen snapping. Tiling users either leave GNOME (Hyprland, Sway, niri) or bolt on extensions that fight the shell. Ondara brings the **scrolling-columns** model (PaperWM, niri, Omarchy's Hyprland scrolling setup, OmniWM on macOS) to stock GNOME, without giving up GNOME's shell, settings, accessibility, and app ecosystem.
 
 ### Goals
 1. **Scrolling layout:** every workspace is a horizontal strip of columns that can be wider than the monitor. The viewport scrolls to keep the focused window visible.
 2. **Stacked columns ("tucking"):** a column can hold several windows stacked vertically. Windows move into and out of columns with the same keys that move them sideways, like OmniWM and niri's consume/expel.
 3. **Keyboard-first navigation** with the four key groups in §4.
 4. **Feels native to GNOME:** works with the Activities overview, Alt+Tab, dynamic workspaces, multi-monitor, the lock screen, and GNOME Settings, and doesn't break any of them.
-5. **Keep GNOME's workspace switcher:** workspaces stay GNOME's own `Meta.Workspace`s, switched by GNOME's own code (switcher popup, slide animation, overview thumbnails, top-bar workspace dots, touchpad swipes). Scanline only attaches a strip to each workspace and makes **Ctrl+Super+Right/Left** a GNOME workspace-switch key (§5.1).
+5. **Keep GNOME's workspace switcher:** workspaces stay GNOME's own `Meta.Workspace`s, switched by GNOME's own code (switcher popup, slide animation, overview thumbnails, top-bar workspace dots, touchpad swipes). Ondara only attaches a strip to each workspace and makes **Ctrl+Super+Right/Left** a GNOME workspace-switch key (§5.1).
 6. **Runs on any supported GNOME:** stock GNOME Shell on any distro (Fedora, Ubuntu, Debian, Arch, openSUSE, RHEL-likes), installable from extensions.gnome.org.
 
 ### Non-goals (v1)
 - Replacing Mutter or running as a standalone compositor.
 - Supporting non-GNOME desktops (KDE, wlroots compositors, Cinnamon, Budgie, and so on).
 - A bar or panel replacement. GNOME's top bar stays.
-- A custom workspace model or workspace switcher. Scanline doesn't add, remove, rename, or animate workspaces itself. (The numbered workspaces of §5.2 are a view and key wiring on top of GNOME's own workspaces, plus GNOME's own fixed-workspace setting.)
+- A custom workspace model or workspace switcher. Ondara doesn't add, remove, rename, or animate workspaces itself. (The numbered workspaces of §5.2 are a view and key wiring on top of GNOME's own workspaces, plus GNOME's own fixed-workspace setting.)
 - Dwindle / BSP auto-tiling as the main layout. It is a possible v2 per-workspace mode (§10).
 
 ---
@@ -51,10 +51,11 @@ GNOME's window management is float-first with half-screen snapping. Tiling users
 | **Focus** | Exactly one tile is focused per strip. The active strip's focus is the GNOME focus window. |
 
 ### Layout rules
-- Columns are laid out left to right with a configurable **gap** (default 8 px) and **outer margin** (default 8 px).
+- Columns are laid out left to right with a configurable **gap** (default 16 px) and **outer margin** (default 16 px).
 - Column width comes from a **preset** (default presets: 1/3, 1/2, 2/3, full) or a custom pixel/percentage value. A new column defaults to 1/2. This is configurable.
 - Tiles in a column split its height by weight. Default weights are equal.
 - **Scroll policy** (setting): `center-focused` | `minimal` (scroll only enough to bring the focused column fully into view, as in niri and PaperWM) | `center-on-overflow`. The default is `minimal`.
+- **Center a single column** (setting `center-single-column`, default on): when a strip has exactly one column and it is narrower than the usable width, it is centered horizontally instead of sitting at the left margin. Once a second column exists, the normal scroll policy applies and columns lay out from the left.
 - When a window can't honor its assigned size (minimum size, terminal cell size hints), the layout centers it in its slot and does not reflow the strip.
 
 ### Focus border
@@ -101,7 +102,7 @@ Behavior:
 
 | Keys | Action | Notes |
 |---|---|---|
-| **Ctrl+Super+Right / Left** | Switch to next / previous GNOME workspace | Handled by **GNOME's own switcher**, not by Scanline: the accelerators are added to GNOME's `switch-to-workspace-right/left` keys (§5.1), so the switcher popup, slide animation, and dynamic-workspace behavior are stock GNOME. Going right from the last used workspace lands on the empty trailing one, as in stock GNOME. No wrap-around. |
+| **Ctrl+Super+Right / Left** | Switch to next / previous GNOME workspace | Handled by **GNOME's own switcher**, not by Ondara: the accelerators are added to GNOME's `switch-to-workspace-right/left` keys (§5.1), so the switcher popup, slide animation, and dynamic-workspace behavior are stock GNOME. Going right from the last used workspace lands on the empty trailing one, as in stock GNOME. No wrap-around. |
 | **Super+Up / Down** | Focus the tile above / below in the current column | If there's no tile in that direction: no-op (setting: wrap). |
 | **Super+Right / Left** | Focus the next / previous column | Scrolls the viewport per the scroll policy. Keeps the remembered row per column. At the strip's end: no-op (setting: continue onto the adjacent workspace or monitor). |
 | **Super+Shift+Right / Left** | Move window right / left, **tucking** into neighbors | See §4.3. |
@@ -158,13 +159,13 @@ S+Sh+Right: [A] [C*] [B]           C expelled right
 
 ## 5. Workspaces and monitors
 
-- **One strip per workspace per monitor.** GNOME workspaces cover all monitors by default, but `workspaces-only-on-primary` is `true` by default, which means secondary monitors don't switch. Scanline respects whatever the user has set:
+- **One strip per workspace per monitor.** GNOME workspaces cover all monitors by default, but `workspaces-only-on-primary` is `true` by default, which means secondary monitors don't switch. Ondara respects whatever the user has set:
   - only-on-primary = true: secondary monitors have one fixed strip each that doesn't change with workspaces.
   - only-on-primary = false: every monitor has a strip per workspace.
 - **Dynamic workspaces** (GNOME default): an empty strip counts as an empty workspace, so GNOME's add/remove-on-demand keeps working.
 - **Fixed workspaces:** supported as is.
 - **Workspace switch animation:** use GNOME's own horizontal workspace slide, so that touchpad 3/4-finger swipes and the keyboard look the same.
-- **Strips follow GNOME, not the other way round.** Scanline listens to `workspace-switched`, `workspace-added`, and `workspace-removed` on `global.workspace_manager` and shows / creates / drops strips to match. It never calls `activate()` on a workspace in response to its own keybindings.
+- **Strips follow GNOME, not the other way round.** Ondara listens to `workspace-switched`, `workspace-added`, and `workspace-removed` on `global.workspace_manager` and shows / creates / drops strips to match. It never calls `activate()` on a workspace in response to its own keybindings.
 - **Monitor hotplug / resolution / scale change:** re-layout every strip. When a monitor is removed, its strips move onto the primary's strip for the same workspace, appended in order. Remember the original monitor (by connector + EDID) so reconnecting the monitor restores them (v1.1).
 
 ### 5.1 Keeping GNOME's workspace switcher
@@ -175,11 +176,11 @@ Everything GNOME does with workspaces keeps working unchanged:
 |---|---|
 | Workspace switcher popup (OSD) | Shown on keyboard switches, as in stock GNOME. |
 | Horizontal slide animation | GNOME's, shared with touchpad swipes. |
-| Overview workspace thumbnails and the top-bar workspace indicator | Clicking them switches workspaces the GNOME way. Scanline just shows the matching strip. |
+| Overview workspace thumbnails and the top-bar workspace indicator | Clicking them switches workspaces the GNOME way. Ondara just shows the matching strip. |
 | Dynamic / fixed workspaces | GNOME decides when workspaces are added or removed (§5). |
 | GNOME's existing switch keys | Super+Page Up/Down, Super+Alt+Left/Right, and anything else the user set stay bound and keep working. |
 
-**How Ctrl+Super+Right/Left is wired:** Scanline doesn't register its own handler for workspace switching. On `enable()` it **appends** `<Control><Super>Right` / `<Control><Super>Left` to `org.gnome.desktop.wm.keybindings switch-to-workspace-right` / `switch-to-workspace-left`, and `<Control><Shift><Super>Right` / `Left` to `move-to-workspace-right` / `left`, if they aren't already there. It records which entries it added, and on `disable()` removes only those, leaving any the user had before. (On the development machine all of these are already present, so Scanline adds nothing there.) Setting `manage-workspace-keys` (default true) turns this off for users who want to bind workspace keys themselves.
+**How Ctrl+Super+Right/Left is wired:** Ondara doesn't register its own handler for workspace switching. On `enable()` it **appends** `<Control><Super>Right` / `<Control><Super>Left` to `org.gnome.desktop.wm.keybindings switch-to-workspace-right` / `switch-to-workspace-left`, and `<Control><Shift><Super>Right` / `Left` to `move-to-workspace-right` / `left`, if they aren't already there. It records which entries it added, and on `disable()` removes only those, leaving any the user had before. (On the development machine all of these are already present, so Ondara adds nothing there.) Setting `manage-workspace-keys` (default true) turns this off for users who want to bind workspace keys themselves.
 
 If another binding already owns one of these accelerators (for example, a tiling extension), it is handled like any other conflict in §12.2.
 
@@ -189,7 +190,7 @@ Three independent settings, all on by default, all built on GNOME's real workspa
 
 | Setting | What it does |
 |---|---|
-| `numbered-workspace-indicator` | Hides the top-bar Activities button (the workspace dots) and puts numbered buttons (rounded-square outlines) in its place: workspaces 1..`always-shown-workspaces` (default 5), the active workspace, and every workspace with windows (ignoring skip-taskbar and sticky windows). Clicking a number calls `Meta.Workspace.activate()`, like the stock indicator and overview thumbnails do. Clicking the active number toggles the overview, so the Activities click still works. Scrolling over it goes through `Main.wm.handleWorkspaceScroll()`. The panel re-shows Activities on every session-mode change, so Scanline hides it again on `Main.sessionMode` `updated`, and hides its own buttons while the screen is locked. On disable, Activities comes back. |
+| `numbered-workspace-indicator` | Hides the top-bar Activities button (the workspace dots) and puts numbered buttons (rounded-square outlines) in its place: workspaces 1..`always-shown-workspaces` (default 5), the active workspace, and every workspace with windows (ignoring skip-taskbar and sticky windows). Clicking a number calls `Meta.Workspace.activate()`, like the stock indicator and overview thumbnails do. Clicking the active number toggles the overview, so the Activities click still works. Scrolling over it goes through `Main.wm.handleWorkspaceScroll()`. The panel re-shows Activities on every session-mode change, so Ondara hides it again on `Main.sessionMode` `updated`, and hides its own buttons while the screen is locked. On disable, Activities comes back. |
 | `numbered-workspace-keys` | Appends `<Super>N` to GNOME's `switch-to-workspace-N` and `<Shift><Super>N` to `move-to-workspace-N` (N = 1..9; Super+0 stays reset-size), the same way §5.1 appends the directional keys. GNOME's own handler does the switch, so a number beyond the workspace count does nothing. Super+1..9 are cleared from GNOME's dash (`switch-to-application-N`) and from Dash to Dock through the normal conflict path (§12.2), and restored on disable. |
 | `fixed-workspaces`, `workspace-count` | Sets `org.gnome.mutter dynamic-workspaces` to false and `org.gnome.desktop.wm.preferences num-workspaces` to the count (default 9). The user's values are saved to `workspace-prefs-backup` before the first change and restored on disable, like edge tiling. |
 
@@ -219,14 +220,15 @@ Three independent settings, all on by default, all built on GNOME's real workspa
 
 ---
 
-## 8. Configuration (GSettings schema `org.gnome.shell.extensions.scanline`)
+## 8. Configuration (GSettings schema `org.gnome.shell.extensions.ondara`)
 
 | Key | Type | Default |
 |---|---|---|
-| `gap`, `outer-margin` | int (px) | 8, 8 |
+| `gap`, `outer-margin` | int (px) | 16, 16 |
 | `width-presets` | as | `['0.333','0.5','0.667','1.0']` |
 | `default-column-width` | s | `'0.5'` |
 | `scroll-policy` | enum | `minimal` |
+| `center-single-column` | b | true |
 | `new-window-position` | enum | `after-focused` |
 | `move-mode` | enum | `tuck` (`swap`) |
 | `focus-wrap`, `overflow-to-workspace` | b | false, false |
@@ -263,7 +265,7 @@ Three independent settings, all on by default, all built on GNOME's real workspa
 | **M1: MVP** | One monitor, strip layout, all §4.1 bindings (including Super+Plus/Minus resize), tuck semantics, focus border, float rules, clean disable. |
 | **M2: Daily driver** | Multi-monitor, the §4.2 bindings, prefs UI, persistence across disable/enable, Alt+Tab/overview correctness, width presets. |
 | **M3: Polish** | Mouse drag-to-insert, touchpad gesture to scroll the strip (e.g., Super+two-finger scroll), minimap indicator, publish on extensions.gnome.org. |
-| **v2 ideas** | Tabbed columns (tucked windows shown as tabs, one visible). A per-workspace dwindle/BSP layout mode. Per-app default widths. A D-Bus / CLI control API for scripting (`scanlinectl focus right`). |
+| **v2 ideas** | Tabbed columns (tucked windows shown as tabs, one visible). A per-workspace dwindle/BSP layout mode. Per-app default widths. A D-Bus / CLI control API for scripting (`ondaractl focus right`). |
 
 ---
 
@@ -308,7 +310,7 @@ src/
     border.ts         focus border (St.Widget tracking the focused window actor)
     indicator.ts      optional minimap
 prefs.ts              libadwaita preferences
-schemas/              org.gnome.shell.extensions.scanline.gschema.xml
+schemas/              org.gnome.shell.extensions.ondara.gschema.xml
 ```
 
 The data flow goes one way: **Mutter event or keybinding → `core/ops` mutates the model → `core/layout` computes target geometry → `adapters/apply` animates the real windows toward it.** Never read window geometry back into the model, except when a window refuses its assigned size.
@@ -329,10 +331,10 @@ GNOME's default bindings (as of 46–50; check at runtime by scanning the schema
 - `Super+Left/Right` → `org.gnome.mutter.keybindings toggle-tiled-left/right`
 - `Super+Up` → `org.gnome.desktop.wm.keybindings maximize`. `Super+Down` → `unmaximize`
 - `Super+Shift+Left/Right/Up/Down` → `move-to-monitor-*`
-- `Super+Alt+Left/Right`, `Ctrl+Alt+Left/Right`, `Super+Page_Up/Down` → workspace switching. Leave these alone. Scanline must not bind any of them, so GNOME's switcher keeps all its keys.
-- `Ctrl+Super+Left/Right` and `Ctrl+Shift+Super+Left/Right` → not bound in stock GNOME, but often added to `switch-to-workspace-*` / `move-to-workspace-*` by users (as on the development machine) or grabbed by tiling extensions. Scanline wants them on GNOME's workspace keys (§5.1), so it only clears them from *other* owners.
+- `Super+Alt+Left/Right`, `Ctrl+Alt+Left/Right`, `Super+Page_Up/Down` → workspace switching. Leave these alone. Ondara must not bind any of them, so GNOME's switcher keeps all its keys.
+- `Ctrl+Super+Left/Right` and `Ctrl+Shift+Super+Left/Right` → not bound in stock GNOME, but often added to `switch-to-workspace-*` / `move-to-workspace-*` by users (as on the development machine) or grabbed by tiling extensions. Ondara wants them on GNOME's workspace keys (§5.1), so it only clears them from *other* owners.
 - **Ubuntu's Tiling Assistant** (on by default on Ubuntu 23.10+) also grabs Super+arrows. It's installed on the development machine.
-- **PaperWM** (also installed on the development machine) binds Super+Minus, Super+Shift+Minus, Super+R, Super+F, and Super+arrows. You can't run both at once. Disable PaperWM while developing Scanline, or detect it and refuse to enable.
+- **PaperWM** (also installed on the development machine) binds Super+Minus, Super+Shift+Minus, Super+R, Super+F, and Super+arrows. You can't run both at once. Disable PaperWM while developing Ondara, or detect it and refuse to enable.
 - **Plus/Minus keys depend on the layout.** "Plus" is Shift+Equal on US layouts and its own key on others (for example, German). Bind the keysyms `equal`, `plus`, `KP_Add`, `minus`, and `KP_Subtract` rather than one accelerator. GNOME's magnifier uses Alt+Super+= / Alt+Super+- for zoom, so leave Alt combinations out.
 
 On `enable()`: save the user's current values, clear the conflicting ones, and register ours (everything in §4 except the workspace keys, which go to GNOME per §5.1) with `Main.wm.addKeybinding(..., Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, ...)`. On `disable()`: restore exactly what was saved. Save the backup to GSettings so a crash doesn't lose the user's bindings. Detect other tiling extensions (Tiling Assistant, Forge, PaperWM, Pop Shell, Tiling Shell) and warn in prefs or a notification instead of fighting them.

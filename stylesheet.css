@@ -1,62 +1,70 @@
-/* Scanline */
+/* Ondara */
 
-.scanline-minimap {
+.ondara-minimap {
   spacing: 2px;
   padding: 0 4px;
 }
 
-.scanline-minimap-column {
+.ondara-minimap-column {
   height: 10px;
   border-radius: 2px;
   background-color: rgba(255, 255, 255, 0.25);
 }
 
-.scanline-minimap-column.in-view {
+.ondara-minimap-column.in-view {
   background-color: rgba(255, 255, 255, 0.55);
 }
 
-.scanline-minimap-column.focused {
+.ondara-minimap-column.focused {
   background-color: -st-accent-color;
 }
 
-.scanline-minimap-empty {
+.ondara-minimap-empty {
   width: 12px;
   height: 10px;
   border-radius: 2px;
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-/* Numbered workspaces (replaces the Activities dots) */
+/* Numbered workspaces (replaces the Activities dots). Plain numbers; the
+   active one sits on a soft rounded square, like Omakub's top bar. */
 
-.scanline-workspaces-box {
-  spacing: 4px;
+.ondara-workspaces-box {
+  spacing: 6px;
 }
 
-.scanline-workspace {
-  min-width: 16px;
-  padding: 0 3px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  font-weight: bold;
+.ondara-workspace {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0 2px;
+  border-radius: 4px;
+  font-size: 0.9em;
+  font-weight: normal;
   text-align: center;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.55);
+  transition-duration: 150ms;
 }
 
-.scanline-workspace.occupied {
-  border-color: rgba(255, 255, 255, 0.75);
+.ondara-workspace.occupied {
   color: rgba(255, 255, 255, 0.9);
 }
 
-.scanline-workspace:hover {
-  background-color: rgba(255, 255, 255, 0.15);
+.ondara-workspace:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
-.scanline-workspace.active {
-  border-color: -st-accent-color;
-  color: -st-accent-fg-color;
-  background-color: -st-accent-color;
+.ondara-workspace.active {
+  color: #ffffff;
+  font-weight: bold;
+  background-color: rgba(255, 255, 255, 0.25);
 }
 
-.scanline-workspace.active:checked {
-  border-color: rgba(255, 255, 255, 0.8);
+.ondara-workspace.active:hover {
+  background-color: rgba(255, 255, 255, 0.32);
+}
+
+/* Overview open: brighten the active square a touch. */
+.ondara-workspace.active:checked {
+  background-color: rgba(255, 255, 255, 0.4);
 }
