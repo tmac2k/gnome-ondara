@@ -62,6 +62,11 @@ the colors on its next launch or with `:colorscheme ondara`. btop draws
 no background of its own, so the terminal's transparency shows through;
 the installer sets this too, before you pick a theme.
 
+GNOME Terminal's default profile also gets Ghostty's font face, font size and
+transparency (JetBrains Mono 12 at 75% opacity unless your Ghostty config says
+otherwise). Ondara sets each of these only while it is unset or still holds the
+value Ondara last wrote, so changes you make in GNOME Terminal's preferences stay.
+
 Picking a theme also sets GNOME's accent color, light or dark style, and
 wallpaper.
 

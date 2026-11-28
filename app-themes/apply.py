@@ -153,9 +153,51 @@ def ptyxis(theme):
         subprocess.run(["gsettings", "set", profile, "palette", name], check=True)
 
 
-def gnome_terminal(theme):
+def gnome_terminal_profile():
     uuid = ast.literal_eval(output(["gsettings", "get", "org.gnome.Terminal.ProfilesList", "default"]))
-    profile = f"org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:{uuid}/"
+    return f"/org/gnome/terminal/legacy/profiles:/:{uuid}/"
+
+
+def ghostty_settings():
+    # Ghostty's effective font and opacity: its built-in JetBrains Mono at 12pt, and
+    # Ondara's transparency, unless its config sets them. +show-config lists only changes.
+    settings = {}
+    if shutil.which("ghostty"):
+        for line in output(["ghostty", "+show-config"]).splitlines():
+            key, _, value = (part.strip() for part in line.partition("="))
+            # A repeated font-family lists fallbacks; the first is the primary font.
+            if value and key not in settings:
+                settings[key] = value.strip('"')
+    family = settings.get("font-family") or "JetBrains Mono"
+    if shutil.which("fc-list") and not output(["fc-list", family, "family"]):
+        family = "Monospace"
+    return family, settings.get("font-size", "12"), float(settings.get("background-opacity", GHOSTTY_OPACITY))
+
+
+def gnome_terminal_defaults():
+    # Match Ghostty's font and transparency. Leave a key alone once the user changes it:
+    # set it only while it is unset or still holds the value Ondara wrote last time.
+    family, size, opacity = ghostty_settings()
+    wanted = {"use-system-font": "false", "font": repr(f"{family} {size}"),
+              "use-transparent-background": "true" if opacity < 1 else "false",
+              "background-transparency-percent": str(round((1 - opacity) * 100))}
+    profile = gnome_terminal_profile()
+    record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/gnome-terminal.json"
+    try:
+        written = json.loads(read(record) or "{}")
+    except ValueError:
+        written = {}
+    for key, value in wanted.items():
+        current = output(["dconf", "read", profile + key])
+        if not current or current == written.get(key):
+            subprocess.run(["dconf", "write", profile + key, value], check=True)
+            written[key] = value
+    write(record, json.dumps(written, indent=2) + "\n")
+
+
+def gnome_terminal(theme):
+    gnome_terminal_defaults()
+    profile = "org.gnome.Terminal.Legacy.Profile:" + gnome_terminal_profile()
     colors = dict(line.split("=", 1) for line in (theme / "ptyxis.palette").read_text().splitlines() if "=" in line)
     settings = {"palette": repr([colors[f"Color{i}"] for i in range(16)]), "foreground-color": colors["Foreground"],
                 "background-color": colors["Background"], "use-theme-colors": "false"}
@@ -242,6 +284,8 @@ def main():
             btop_transparent()
         if shutil.which("starship"):
             starship_hook()
+        if shutil.which("gnome-terminal"):
+            gnome_terminal_defaults()
         return
     theme = ROOT / sys.argv[1]
     if theme.parent != ROOT or not (theme / "label").is_file():
