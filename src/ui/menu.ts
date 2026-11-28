@@ -29,14 +29,16 @@ const G = {
     border: 2,
     icon: 18,
     inset: 20,
-    fontSize: 15,
-    searchSize: 16,
-    hintSize: 12,
-    subtitleSize: 11,
+    fontSize: 17,
+    searchSize: 18,
+    hintSize: 13,
+    subtitleSize: 12,
     backgroundOpacity: 0.97,
 };
 
-const FONT = '"JetBrainsMono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", monospace';
+// St's CSS parser rejects a list of quoted names ("Couldn't parse family in font property"),
+// so the families are bare words, which it joins and passes to Pango as a fallback list.
+const FONT = 'JetBrainsMono Nerd Font, JetBrainsMono NF, JetBrains Mono, monospace';
 
 export interface MenuHost {
     buildCatalog(): Catalog;
@@ -44,8 +46,6 @@ export interface MenuHost {
     saveUsage(): void;
     /** The current theme. */
     palette(): Palette;
-    /** A theme to preview by id, or null. */
-    previewPalette(id: string): Palette | null;
     openPreferences(): void;
 }
 
@@ -81,7 +81,6 @@ export class SuperMenu {
     private _footer: St.Label | null = null;
     private _rows: St.Widget[] = [];
     private _syncingText = false;
-    private _colors: MenuColors | null = null;
     private _message: {text: string; error: boolean} | null = null;
 
     constructor(host: MenuHost) {
@@ -386,9 +385,7 @@ export class SuperMenu {
         const m = this._model;
         if (!m || !this._frame || !this._list || !this._inner)
             return;
-        const preview = m.mode === 'list' && m.selectedItem?.preview
-            ? this._host.previewPalette(m.selectedItem.preview) : null;
-        const c = this._colors = menuColors(preview ?? this._host.palette());
+        const c = menuColors(this._host.palette());
 
         const keys = m.showsKeys;
         const width = keys ? G.keysWidth : G.width;
@@ -397,7 +394,7 @@ export class SuperMenu {
             : `background-color: ${c.border[0]};`;
         this._frame.set_style(
             `${border} padding: ${G.border}px; border-radius: ${G.cornerRadius}px;` +
-            'box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);');
+            `box-shadow: none; font-family: ${FONT};`);
         this._inner.set_style(
             `background-color: ${withAlpha(c.background, G.backgroundOpacity)}; padding: ${G.padding}px;` +
             `spacing: ${G.gap}px; font-family: ${FONT}; font-size: ${G.fontSize}px; color: ${c.foreground};`);

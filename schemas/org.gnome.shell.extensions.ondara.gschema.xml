@@ -155,19 +155,20 @@
     <key name="theme" type="s">
       <default>''</default>
       <summary>Kadomo theme (folder name, e.g. 'tmac2k'); empty until one is picked</summary>
-      <description>Styles the Super menu, the focus border and the workspace numbers. With theme-applies-desktop on, picking a theme also sets GNOME's style, accent color and wallpaper.</description>
+      <description>Styles the Super menu, focus border, workspace numbers, and supported apps. Picking a theme also sets GNOME's style, accent color and wallpaper.</description>
     </key>
-    <key name="theme-applies-desktop" type="b">
-      <default>true</default>
-      <summary>Picking a theme also sets GNOME's light/dark style, accent color and wallpaper</summary>
-    </key>
-    <key name="theme-background-index" type="i">
-      <default>0</default>
-      <summary>Internal: which of the theme's wallpapers is showing</summary>
+    <key name="theme-backgrounds" type="a{ss}">
+      <default>{}</default>
+      <summary>Each theme's wallpaper</summary>
+      <description>Theme id to a file name in ~/.local/share/ondara/backgrounds/&lt;theme&gt;/, or '' for the theme's solid background color. A theme with no entry uses its first image.</description>
     </key>
     <key name="menu-usage" type="s">
       <default>''</default>
       <summary>Internal: Super menu history and favorites (JSON)</summary>
+    </key>
+    <key name="dock-default-applied" type="b">
+      <default>false</default>
+      <summary>Internal: the dock's starting transparency has been applied</summary>
     </key>
 
     <!-- Internal state (crash-safe backups) -->
@@ -217,6 +218,8 @@
     <key name="keybinding-focus-monitor-left" type="as"><default><![CDATA[['<Super>comma']]]></default><summary>Focus monitor to the left</summary></key>
     <key name="keybinding-move-monitor-right" type="as"><default><![CDATA[['<Super><Shift><Alt>Right']]]></default><summary>Move window to the monitor on the right</summary></key>
     <key name="keybinding-open-menu" type="as"><default><![CDATA[['<Super>space']]]></default><summary>Open the Super menu</summary></key>
+    <key name="keybinding-open-terminal" type="as"><default><![CDATA[['<Super>Return', '<Super>KP_Enter']]]></default><summary>Open a new Ghostty window</summary></key>
+    <key name="keybinding-open-browser" type="as"><default><![CDATA[['<Super><Shift>Return', '<Super><Shift>KP_Enter']]]></default><summary>Open the default web browser</summary></key>
     <key name="keybinding-move-monitor-left" type="as"><default><![CDATA[['<Super><Shift><Alt>Left']]]></default><summary>Move window to the monitor on the left</summary></key>
   </schema>
 </schemalist>

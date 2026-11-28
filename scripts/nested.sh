@@ -10,6 +10,8 @@ UUID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])'
 PROFILE_DIR="${XDG_RUNTIME_DIR:-/tmp}/ondara-nested"
 mkdir -p "$PROFILE_DIR"
 printf 'user-db:ondara-nested\n' > "$PROFILE_DIR/profile"
+# App configs and running editors belong to the user's outer session.
+export ONDARA_DISABLE_APP_THEMES=1
 export DCONF_PROFILE="$PROFILE_DIR/profile"
 
 export MUTTER_DEBUG_DUMMY_MODE_SPECS=${MUTTER_DEBUG_DUMMY_MODE_SPECS:-1920x1080}

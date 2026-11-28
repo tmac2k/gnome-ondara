@@ -12,6 +12,8 @@ export const Categories = {
     apps: 'apps',
     appearance: 'appearance',
     themes: 'appearance/themes',
+    backgrounds: 'appearance/backgrounds',
+    dock: 'appearance/dock',
     windows: 'windows',
     keybinds: 'keybinds',
     about: 'about',
@@ -56,8 +58,6 @@ export interface MenuItem extends Searchable {
     layout?: 'keys';
     /** Colors drawn as a small swatch in place of an icon (theme rows). */
     swatch?: string[];
-    /** A theme id the menu previews while this row is selected. */
-    preview?: string;
 }
 
 export type Row =

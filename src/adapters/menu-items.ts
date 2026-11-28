@@ -1,5 +1,5 @@
 // What the Super menu lists: Kadomo Menu's structure on GNOME. Home holds
-// Apps, Appearance (Kadomo Themes), Windows (Ondara's actions), Keybinds,
+// Apps, Appearance (Themes, Backgrounds), Windows (Ondara's actions), Keybinds,
 // About, and System (with GNOME Settings panels).
 
 import Gio from 'gi://Gio';
@@ -13,6 +13,8 @@ import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {formatAccels} from '../core/menu/keys.js';
 import {Categories, ROOT, type MenuItem} from '../core/menu/model.js';
 import {allPalettes} from '../core/menu/palette.js';
+import {backgroundLabel} from './backgrounds.js';
+import {DOCK_CHOICES, DOCK_EXTENSION_UUIDS, dockTransparencyLabel, type DockService, type DockTransparency} from './dock.js';
 import type {Action} from './keybindings.js';
 import type {SettingsAdapter} from './settings.js';
 import type {ThemeService} from './theme.js';
@@ -20,6 +22,7 @@ import type {ThemeService} from './theme.js';
 export interface MenuContext {
     settings: SettingsAdapter;
     theme: ThemeService;
+    dock: DockService;
     actions: Record<Action, () => void>;
     openPreferences(): void;
     version: string;
@@ -34,7 +37,8 @@ function home(): MenuItem[] {
     return [
         category(Categories.apps, 'Apps', 'view-app-grid-symbolic', 0, ROOT, ['programs', 'applications']),
         category(Categories.appearance, 'Appearance', 'preferences-desktop-appearance-symbolic', 1, ROOT, ['theme', 'look', 'wallpaper']),
-        category(Categories.themes, 'Kadomo Themes', 'applications-graphics-symbolic', 0, Categories.appearance, ['theme', 'colors']),
+        category(Categories.themes, 'Themes', 'applications-graphics-symbolic', 0, Categories.appearance, ['theme', 'colors', 'kadomo']),
+        category(Categories.backgrounds, 'Backgrounds', 'preferences-desktop-wallpaper-symbolic', 1, Categories.appearance, ['wallpaper', 'background', 'desktop']),
         category(Categories.windows, 'Windows', 'view-grid-symbolic', 2, ROOT, ['tiling', 'columns', 'ondara']),
         category(Categories.keybinds, 'Keybinds', 'input-keyboard-symbolic', 3, ROOT, ['shortcuts', 'keys', 'help']),
         category(Categories.about, 'About', 'help-about-symbolic', 5, ROOT, ['ondara', 'menu', 'preferences', 'reload']),
@@ -104,54 +108,130 @@ function appearance(ctx: MenuContext): MenuItem[] {
         keywords: ['theme', p.mode, p.id],
         swatch: p.border.length > 1 ? p.border : [p.colors.accent, p.colors.background],
         current: p.id === chosen,
-        preview: p.id,
         run: () => ctx.theme.apply(p.id),
     }));
 
-    const backgrounds = ctx.theme.backgrounds();
-    if (backgrounds.length > 1) {
-        const at = ctx.settings.gsettings.get_int('theme-background-index') % backgrounds.length;
-        items.push({
-            id: 'look:next-background',
-            title: 'Next Background',
-            subtitle: `The ${ctx.theme.current.name} theme's next wallpaper`,
-            kind: 'action',
-            parent: Categories.appearance,
-            order: 1,
-            icon: 'preferences-desktop-wallpaper-symbolic',
-            keywords: ['wallpaper', 'background', 'desktop'],
-            hint: `${at + 1}/${backgrounds.length}`,
-            keepOpen: true,
-            run: () => ctx.theme.nextBackground(),
-        });
-    }
+    items.push(...backgroundItems(ctx));
     items.push({
         id: 'look:dark-mode',
         title: 'Toggle Dark Mode',
         subtitle: 'Switch GNOME between light and dark',
         kind: 'action',
         parent: Categories.appearance,
-        order: 2,
+        order: 3,
         icon: 'weather-clear-night-symbolic',
         keywords: ['dark', 'light', 'night', 'style'],
         hint: ctx.theme.darkMode ? 'On' : 'Off',
         keepOpen: true,
         run: () => ctx.theme.toggleDarkMode(),
     });
-    const desktop = ctx.settings.gsettings.get_boolean('theme-applies-desktop');
-    items.push({
-        id: 'look:applies-desktop',
-        title: 'Themes Style GNOME',
-        subtitle: "Picking a theme also sets GNOME's style, accent, and wallpaper",
+    items.push(...dockItems(ctx));
+    return items;
+}
+
+/**
+ * A dock is running, not just installed: Dash to Dock can be installed but
+ * off (common on Fedora). Ubuntu Dock is turned on by Ubuntu's session mode,
+ * not `enabled-extensions`, so ask the extension manager.
+ */
+function dockRunning(): boolean {
+    const ACTIVE = 1; // ExtensionState.ENABLED / ACTIVE, the same value on every GNOME version
+    return DOCK_EXTENSION_UUIDS.some(uuid => Main.extensionManager.lookup(uuid)?.state === ACTIVE);
+}
+
+function dockSubtitle(value: DockTransparency): string {
+    if (value === 'default')
+        return "The shell theme's dock";
+    if (value === 'dynamic')
+        return 'See-through until a window touches the dock';
+    return `${Math.round(value * 100)}% opaque`;
+}
+
+/** Appearance › Dock Transparency: the dock's modes and fixed opacities. */
+function dockItems(ctx: MenuContext): MenuItem[] {
+    if (!dockRunning() || !ctx.dock.available)
+        return [];
+    const now = ctx.dock.transparency;
+    const choices: [DockTransparency, string][] = DOCK_CHOICES.map(v => [v, dockSubtitle(v)]);
+    const items: MenuItem[] = [
+        category(Categories.dock, 'Dock Transparency', 'view-reveal-symbolic', 4, Categories.appearance,
+            ['dock', 'transparency', 'opacity', 'translucent', 'dash']),
+    ];
+    // The category row shows the current setting.
+    items[0].hint = dockTransparencyLabel(now);
+    choices.forEach(([value, subtitle], i) => items.push({
+        id: `dock:${value}`,
+        title: dockTransparencyLabel(value),
+        subtitle,
         kind: 'action',
-        parent: Categories.appearance,
-        order: 3,
-        icon: 'preferences-desktop-display-symbolic',
-        keywords: ['wallpaper', 'accent', 'desktop'],
-        hint: desktop ? 'On' : 'Off',
+        parent: Categories.dock,
+        order: i,
+        icon: 'view-reveal-symbolic',
+        keywords: ['dock', 'transparency', 'opacity'],
+        current: value === now,
         keepOpen: true,
-        run: () => ctx.settings.gsettings.set_boolean('theme-applies-desktop', !desktop),
+        run: () => ctx.dock.setTransparency(value),
+    }));
+    return items;
+}
+
+/** Appearance › Backgrounds: the current theme's wallpapers, its solid color, and its folder. */
+function backgroundItems(ctx: MenuContext): MenuItem[] {
+    const p = ctx.theme.current;
+    const list = ctx.theme.backgrounds();
+    const showing = ctx.theme.background;
+    const items: MenuItem[] = list.map((path, i) => ({
+        id: `background:${GLib.path_get_basename(path)}`,
+        title: backgroundLabel(path),
+        subtitle: `${p.name} wallpaper`,
+        kind: 'action',
+        parent: Categories.backgrounds,
+        order: i,
+        icon: 'image-x-generic-symbolic',
+        keywords: ['wallpaper', 'background', p.id],
+        current: path === showing,
+        keepOpen: true,
+        run: () => ctx.theme.setBackground(path),
+    }));
+    items.push({
+        id: 'background:solid',
+        title: 'Solid Color',
+        subtitle: `${p.name}'s background color`,
+        kind: 'action',
+        parent: Categories.backgrounds,
+        order: list.length,
+        swatch: [p.colors.background],
+        keywords: ['wallpaper', 'background', 'plain', 'color'],
+        current: showing === null,
+        keepOpen: true,
+        run: () => ctx.theme.setBackground(null),
+    }, {
+        id: 'background:folder',
+        title: 'Add Backgrounds…',
+        subtitle: `Open ${p.name}'s wallpaper folder; images there show up here`,
+        kind: 'action',
+        parent: Categories.backgrounds,
+        order: list.length + 1,
+        icon: 'folder-pictures-symbolic',
+        keywords: ['wallpaper', 'background', 'folder', 'add', 'images'],
+        run: () => ctx.theme.openBackgroundsFolder(),
     });
+    if (list.length > 1) {
+        const at = list.indexOf(showing ?? '');
+        items.push({
+            id: 'look:next-background',
+            title: 'Next Background',
+            subtitle: `The ${p.name} theme's next wallpaper`,
+            kind: 'action',
+            parent: Categories.appearance,
+            order: 2,
+            icon: 'preferences-desktop-wallpaper-symbolic',
+            keywords: ['wallpaper', 'background', 'desktop'],
+            hint: at >= 0 ? `${at + 1}/${list.length}` : `–/${list.length}`,
+            keepOpen: true,
+            run: () => ctx.theme.nextBackground(),
+        });
+    }
     return items;
 }
 
@@ -225,6 +305,9 @@ function windows(ctx: MenuContext): MenuItem[] {
 // ---------------------------------------------------------------- keybinds
 
 const KEY_SECTIONS: [string, [string, string][]][] = [
+    ['Apps', [
+        ['open-terminal', 'New Ghostty window'], ['open-browser', 'Web browser'],
+    ]],
     ['Focus', [
         ['focus-left', 'Previous column'], ['focus-right', 'Next column'],
         ['focus-up', 'Tile above'], ['focus-down', 'Tile below'],

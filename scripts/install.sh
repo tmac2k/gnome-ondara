@@ -90,6 +90,13 @@ else
     echo "Installed to $DEST"
 fi
 
+# ---- App defaults ----
+# Give Ghostty Ondara's transparency unless its config sets its own, give btop a
+# transparent background, and point Starship's prompt colors at the Ondara
+# theme from ~/.bashrc.
+python3 app-themes/apply.py --defaults ||
+    echo "Warning: could not set up Ghostty's or btop's transparency or Starship's colors" >&2
+
 # ---- Migrate from the old name (Scanline) ----
 # Carry the settings over, including the internal backups of GNOME's own
 # settings, so disabling Ondara later still restores what the user had

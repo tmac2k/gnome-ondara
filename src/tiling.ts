@@ -21,6 +21,7 @@ import {parseWidth} from './core/rules.js';
 import {WindowPlacer} from './adapters/apply.js';
 import {isAnyMaximized, isClickFocus, releaseCompat, unmaximize} from './adapters/compat.js';
 import {KeybindingManager, type Action} from './adapters/keybindings.js';
+import {openBrowser, openTerminal} from './adapters/launch.js';
 import {ShellPatches, ShellState} from './adapters/overview.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import {classify, guard, isIgnorable, WindowTracker} from './adapters/windows.js';
@@ -156,6 +157,7 @@ export class TilingManager {
         this._connect(this._mutterSettings, 'changed::workspaces-only-on-primary', () => this._rebuildAll());
 
         this._settings.onChanged(key => this._onSettingChanged(key));
+        this._theme.syncApps();
 
         if (this._settings.config.showIndicator)
             this._minimap.enable();
@@ -915,7 +917,8 @@ export class TilingManager {
             this._borders.forEach(b => b.refreshStyle());
             this._workspaceBar.refresh();
             return;
-        case 'theme-applies-desktop':
+        case 'theme-backgrounds':
+            this._theme.backgroundChanged();
             return;
         case 'float-rules':
             for (const rec of [...this._recs.values()])
@@ -1097,6 +1100,8 @@ export class TilingManager {
             'move-monitor-right': () => this._moveToMonitor('right'),
             'move-monitor-left': () => this._moveToMonitor('left'),
             'open-menu': () => this._menu.toggle(),
+            'open-terminal': () => openTerminal(),
+            'open-browser': () => openBrowser(),
         };
         for (const k of Object.keys(h) as Action[])
             h[k] = guard(`action ${k}`, h[k]);

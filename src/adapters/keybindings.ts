@@ -16,7 +16,7 @@ export const ACTIONS = [
     'toggle-float', 'reset-size', 'focus-first', 'focus-last',
     'focus-monitor-right', 'focus-monitor-left',
     'move-monitor-right', 'move-monitor-left',
-    'open-menu',
+    'open-menu', 'open-terminal', 'open-browser',
 ] as const;
 
 export type Action = typeof ACTIONS[number];

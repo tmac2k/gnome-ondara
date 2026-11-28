@@ -149,19 +149,31 @@ export function fillPalette(raw: RawTheme): Palette {
     fill('light_foreground', mix(fg, toward, 0.15));
     fill('bright_foreground', mix(fg, toward, 0.3));
 
-    fill('red', '#e06c75');
-    fill('green', '#98c379');
-    fill('yellow', '#e5c07b');
-    fill('blue', '#61afef');
-    fill('magenta', '#c678dd');
-    fill('cyan', '#56b6c2');
+    const ansi = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
+    const defaults = ['#e06c75', '#98c379', '#e5c07b', '#61afef', '#c678dd', '#56b6c2'];
+    ansi.forEach((key, i) => {
+        fill(key, P[`color${i + 1}`] ?? defaults[i]);
+        fill(`bright_${key}`, P[`color${i + 9}`] ?? mix(P[key], toward, 0.15));
+    });
     fill('orange', mix(P.red, P.yellow, 0.5));
     fill('accent', P.blue);
+    // Semantic colors (the Starship prompt): success, failure, and changes.
+    fill('success', P.green);
+    fill('error', P.red);
+    fill('warning', P.yellow);
     fill('selection', mix(bg, fg, 0.2));
     fill('muted', mix(bg, fg, 0.35));
     fill('inactive_border', P.lighter_background);
     fill('cursor', P.bright_foreground);
     fill('selection_background', P.selection);
+    fill('selection_foreground', P.foreground);
+    fill('comment', mix(bg, fg, 0.4));
+    fill('shade', mix(bg, fg, 0.06));
+    fill('dim_background', mix(bg, fg, 0.04));
+    fill('line_highlight_border', mix(bg, fg, 0.3));
+    fill('diff_background', mix(bg, P.blue, 0.1));
+    const slots = ['background', ...ansi, 'foreground', 'muted', ...ansi.map(k => `bright_${k}`), 'bright_foreground'];
+    slots.forEach((key, i) => fill(`color${i}`, P[key]));
 
     const border = parseGradient(v.hyprland_active_border);
     return {

@@ -7,6 +7,8 @@ rm -rf build
 npx tsc -p tsconfig.json
 rm -f build/env.d.js build/env.js
 
+node --input-type=module -e "import {allPalettes} from './build/core/menu/palette.js'; console.log(JSON.stringify(allPalettes()));" | python3 scripts/build-app-themes.py build/app-themes
+
 cp metadata.json stylesheet.css build/
 mkdir -p build/schemas
 cp schemas/*.gschema.xml build/schemas/

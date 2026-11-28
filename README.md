@@ -30,8 +30,34 @@ See [docs/SPEC.md](docs/SPEC.md) for the full product spec.
 | Super+Home / End | Focus the first / last column |
 | Super+Period / Comma | Focus the monitor on the right / left |
 | Super+Shift+Alt+Left / Right | Move the window to the monitor on the left / right |
+| Super+Enter | Open a new Ghostty window |
+| Super+Shift+Enter | Open the default web browser |
 
 You can rebind every key in the preferences window.
+
+## Themes
+
+Open the Super menu with **Super+Space** and choose **Appearance → Themes**.
+The swatches show each palette. Press Enter or click a theme to apply it to
+the menu, focus border, workspace numbers, and supported apps.
+
+Ondara includes KAdomo's app color mappings from the Obuntu Linux port.
+It sets the colors for btop, Ghostty, Vim, Neovim, and VS Code. htop uses
+the selected terminal palette in Ghostty, the default GNOME Terminal or
+Ptyxis profile, and VS Code's integrated terminal. VS Code uses its
+`code` command to install a bundled color-theme extension. Vim picks up
+the colors on its next launch or with `:colorscheme ondara`. btop draws
+no background of its own, so the terminal's transparency shows through;
+the installer sets this too, before you pick a theme.
+
+Picking a theme also sets GNOME's accent color, light or dark style, and
+wallpaper.
+
+Each theme remembers its own background. Pick one under **Appearance ›
+Backgrounds** in the Super menu or in Preferences, or choose the theme's solid
+color. Wallpapers live in `~/.local/share/ondara/backgrounds/<theme>/`.
+Use **Add Backgrounds…** in the menu to open that folder, or **Add Image…** in
+Preferences to copy images into it.
 
 ## Numbered workspaces
 

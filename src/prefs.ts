@@ -8,11 +8,15 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {allPalettes} from './core/menu/palette.js';
+import {allPalettes, DEFAULT_THEME, type Palette} from './core/menu/palette.js';
+import {addBackground, backgroundLabel, backgroundsDir, chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './adapters/backgrounds.js';
+import {DOCK_CHOICES, DockService, dockTransparencyLabel} from './adapters/dock.js';
 import {DEFAULT_FLOAT_RULES, parseRules, type FloatRule} from './core/rules.js';
 
 const KEYBINDINGS: [string, string][] = [
     ['open-menu', 'Open the Super menu'],
+    ['open-terminal', 'Open a new Ghostty window'],
+    ['open-browser', 'Open the default web browser'],
     ['focus-left', 'Focus previous column'],
     ['focus-right', 'Focus next column'],
     ['focus-up', 'Focus tile above'],
@@ -193,8 +197,8 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
 function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({title: 'Appearance', icon_name: 'preferences-desktop-appearance-symbolic'});
 
-    // Kadomo themes: the same list as the Super menu's Appearance › Kadomo Themes.
-    const themes = group('Kadomo theme', 'Styles the Super menu (Super+Space), the focus border and the workspace numbers.');
+    // Kadomo themes: the same list as the Super menu's Appearance › Themes.
+    const themes = group('Themes', 'Styles the Super menu, focus border, workspace numbers, and supported apps.');
     const palettes = allPalettes();
     const themeRow = new Adw.ComboRow({
         title: 'Theme',
@@ -215,9 +219,11 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
             settings.set_string('theme', id);
     });
     themes.add(themeRow);
-    themes.add(switchRow(settings, 'theme-applies-desktop', 'Also style GNOME',
-        "Picking a theme in the menu also sets GNOME's light/dark style, nearest accent color, and wallpaper"));
     page.add(themes);
+    page.add(backgroundsGroup(settings, palettes));
+    const dock = dockGroup();
+    if (dock)
+        page.add(dock);
 
     const border = group('Focus border');
     border.add(spinRow(settings, 'border-width', 'Width', 0, 20, 1, '0 turns the border off'));
@@ -393,6 +399,135 @@ function captureShortcut(parent: Gtk.Widget, title: string, done: (accel: string
 function isModifierKey(keyval: number): boolean {
     const names = ['Shift_L', 'Shift_R', 'Control_L', 'Control_R', 'Alt_L', 'Alt_R', 'Super_L', 'Super_R', 'Meta_L', 'Meta_R', 'ISO_Level3_Shift', 'Hyper_L', 'Hyper_R'];
     return names.some(n => Gdk.keyval_from_name(n) === keyval);
+}
+
+/** Appearance › Dock: the dock's transparency, the same choices as the Super menu. */
+function dockGroup(): Adw.PreferencesGroup | null {
+    const dock = new DockService();
+    if (!dock.available)
+        return null;
+    const g = group('Dock', 'Ubuntu Dock or Dash to Dock. Stock GNOME (e.g. Fedora) has no dock until Dash to Dock is installed.');
+    const row = new Adw.ComboRow({
+        title: 'Transparency',
+        model: Gtk.StringList.new(DOCK_CHOICES.map(dockTransparencyLabel)),
+    });
+    const index = () => {
+        const now = dock.transparency;
+        const i = DOCK_CHOICES.findIndex(c => c === now);
+        // A fixed opacity set elsewhere (say 0.7) shows as the nearest choice.
+        if (i >= 0 || typeof now !== 'number')
+            return Math.max(i, 0);
+        let best = 2;
+        DOCK_CHOICES.forEach((c, j) => {
+            if (typeof c === 'number' && Math.abs(c - now) < Math.abs((DOCK_CHOICES[best] as number) - now))
+                best = j;
+        });
+        return best;
+    };
+    let syncing = false;
+    const sync = () => {
+        syncing = true;
+        row.selected = index();
+        syncing = false;
+    };
+    sync();
+    dock.onChanged(sync);
+    row.connect('notify::selected', () => {
+        const want = DOCK_CHOICES[row.selected];
+        if (!syncing && want !== undefined && want !== dock.transparency)
+            dock.setTransparency(want);
+    });
+    row.connect('destroy', () => dock.destroy());
+    g.add(row);
+    return g;
+}
+
+/** Appearance › Backgrounds: pick each theme's wallpaper, and add images to it. */
+function backgroundsGroup(settings: Gio.Settings, palettes: Palette[]): Adw.PreferencesGroup {
+    const backgrounds = group('Backgrounds',
+        "Each theme remembers its own wallpaper. It's shown when you pick the theme, or right away for the current theme.");
+
+    const themeRow = new Adw.ComboRow({
+        title: 'Theme',
+        model: Gtk.StringList.new(palettes.map(p => p.name)),
+    });
+    const current = settings.get_string('theme') || DEFAULT_THEME;
+    themeRow.selected = Math.max(0, palettes.findIndex(p => p.id === current));
+    const theme = () => palettes[themeRow.selected] ?? palettes[0];
+
+    const pickRow = new Adw.ComboRow({title: 'Background'});
+    const folderRow = new Adw.ActionRow({title: 'Wallpaper folder', subtitle_selectable: true});
+    const addButton = new Gtk.Button({label: 'Add Image…', valign: Gtk.Align.CENTER});
+    const openButton = new Gtk.Button({
+        icon_name: 'folder-open-symbolic', valign: Gtk.Align.CENTER, tooltip_text: 'Open folder',
+    });
+    openButton.add_css_class('flat');
+    folderRow.add_suffix(addButton);
+    folderRow.add_suffix(openButton);
+
+    let list: string[] = [];
+    let syncing = false;
+    const sync = () => {
+        syncing = true;
+        const p = theme();
+        list = listBackgrounds(p.id);
+        pickRow.model = Gtk.StringList.new(['Solid color', ...list.map(backgroundLabel)]);
+        const chosen = chosenBackground(settings, p.id);
+        pickRow.selected = chosen ? list.indexOf(chosen) + 1 : 0;
+        pickRow.subtitle = list.length ? '' : 'No images yet: add some below';
+        folderRow.subtitle = backgroundsDir(p.id);
+        syncing = false;
+    };
+    sync();
+    themeRow.connect('notify::selected', sync);
+    settings.connect('changed::theme-backgrounds', sync);
+    pickRow.connect('notify::selected', () => {
+        if (syncing)
+            return;
+        const i = pickRow.selected;
+        setChosenBackground(settings, theme().id, i === 0 ? null : list[i - 1] ?? null);
+    });
+
+    openButton.connect('clicked', () => {
+        try {
+            openBackgroundsFolder(theme().id);
+        } catch (e) {
+            logError(e as Error, '[Ondara] opening backgrounds folder');
+        }
+    });
+    addButton.connect('clicked', () => {
+        const filter = new Gtk.FileFilter({name: 'Images'});
+        filter.add_mime_type('image/*');
+        const filters = new Gio.ListStore({item_type: Gtk.FileFilter.$gtype});
+        filters.append(filter);
+        const dialog = new Gtk.FileDialog({title: `Add a ${theme().name} background`, filters});
+        const p = theme();
+        dialog.open_multiple(addButton.get_root() as Gtk.Window, null, (_d, result) => {
+            let files: Gio.ListModel;
+            try {
+                files = dialog.open_multiple_finish(result);
+            } catch {
+                return; // Cancelled.
+            }
+            let first: string | null = null;
+            for (let i = 0; i < files.get_n_items(); i++) {
+                try {
+                    const path = addBackground(p.id, files.get_item(i) as Gio.File);
+                    first ??= path;
+                } catch (e) {
+                    logError(e as Error, '[Ondara] adding background');
+                }
+            }
+            if (first)
+                setChosenBackground(settings, p.id, first);
+            sync();
+        });
+    });
+
+    backgrounds.add(themeRow);
+    backgrounds.add(pickRow);
+    backgrounds.add(folderRow);
+    return backgrounds;
 }
 
 function rulesPage(settings: Gio.Settings): Adw.PreferencesPage {

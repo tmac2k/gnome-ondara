@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regenerate src/core/menu/themes-data.ts from a Kadomo checkout's own themes
 // (kadomo-theme-manager/themes/*/colors.toml). Only the palette is copied;
-// wallpapers are installed separately by scripts/install-backgrounds.sh.
+// wallpapers go in ~/.local/share/ondara/backgrounds/<theme>/ (see README).
 //
 //   node scripts/import-kadomo-themes.mjs <path-to-kadomo-checkout>
 

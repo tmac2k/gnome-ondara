@@ -4,8 +4,8 @@
 import Shell from 'gi://Shell';
 
 import {Catalog} from './core/menu/model.js';
-import {paletteById} from './core/menu/palette.js';
 import {sanitizeUsage, type UsageData} from './core/menu/usage.js';
+import {DOCK_DEFAULT_OPACITY, DockService} from './adapters/dock.js';
 import type {Action} from './adapters/keybindings.js';
 import {buildMenuItems, type MenuContext} from './adapters/menu-items.js';
 import type {SettingsAdapter} from './adapters/settings.js';
@@ -23,6 +23,7 @@ export class MenuController {
     private _info: MenuHostInfo;
     private _actions: Record<Action, () => void> | null = null;
     private _menu: SuperMenu | null = null;
+    private _dock: DockService | null = null;
     private _usage: UsageData;
     private _signals: [{disconnect(id: number): void}, number][] = [];
 
@@ -35,9 +36,16 @@ export class MenuController {
 
     enable(actions: Record<Action, () => void>): void {
         this._actions = actions;
+        this._dock = new DockService();
+        // Once only, so a later "Theme Default" (or a reset) sticks. Not
+        // marked until a dock exists, so one installed later gets it too.
+        const gs = this._settings.gsettings;
+        if (!gs.get_boolean('dock-default-applied') && this._dock.applyDefault(DOCK_DEFAULT_OPACITY))
+            gs.set_boolean('dock-default-applied', true);
         const ctx: MenuContext = {
             settings: this._settings,
             theme: this._theme,
+            dock: this._dock,
             actions,
             version: this._info.version,
             openPreferences: () => this._info.openPreferences(),
@@ -48,7 +56,6 @@ export class MenuController {
             usage: this._usage,
             saveUsage: () => this._settings.setJson('menu-usage', this._usage),
             palette: () => this._theme.current,
-            previewPalette: id => paletteById(id),
             openPreferences: () => this._info.openPreferences(),
         });
 
@@ -57,6 +64,7 @@ export class MenuController {
         this._connect(appSys, 'installed-changed', stale);
         this._connect(appSys, 'app-state-changed', stale);
         this._connect(global.workspace_manager, 'notify::n-workspaces', stale);
+        this._dock.onChanged(stale);
     }
 
     /** A setting changed: keybindings, workspace keys, and theme all show in the menu. */
@@ -74,6 +82,8 @@ export class MenuController {
         this._signals = [];
         this._menu?.destroy();
         this._menu = null;
+        this._dock?.destroy();
+        this._dock = null;
         this._actions = null;
     }
 
