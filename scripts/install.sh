@@ -5,15 +5,18 @@
 #
 #   scripts/install.sh                     build, install (or update), disable conflicting extensions
 #   scripts/install.sh --keep-other-tilers don't disable other extensions
-#   scripts/install.sh --yes               answer yes to the Node.js install prompt
+#   scripts/install.sh --yes               answer yes to the Node.js and app install prompts
+#   scripts/install.sh --skip-apps         don't offer to install htop, btop, vim, nvim, Starship, Ghostty
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 KEEP_OTHERS=false
 ASSUME_YES=false
+SKIP_APPS=false
 for arg in "$@"; do
     case "$arg" in
         --keep-other-tilers) KEEP_OTHERS=true ;;
+        --skip-apps) SKIP_APPS=true ;;
         -y|--yes) ASSUME_YES=true ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
@@ -90,6 +93,96 @@ else
     echo "Installed to $DEST"
 fi
 
+# ---- Terminal apps Ondara themes ----
+# Install whichever of these are missing. Distro packages come first; Starship
+# and Ghostty aren't packaged everywhere, so they fall back to Starship's own
+# installer (into ~/.local/bin) and the Ghostty snap.
+
+# command:package for each package manager. vim is vim-enhanced on Fedora.
+apps_for() {
+    case "$1" in
+        dnf) echo "htop:htop btop:btop vim:vim-enhanced nvim:neovim starship:starship ghostty:ghostty" ;;
+        *)   echo "htop:htop btop:btop vim:vim nvim:neovim starship:starship ghostty:ghostty" ;;
+    esac
+}
+
+pkg_available() {
+    case "$PM" in
+        apt-get) apt-cache policy "$1" 2>/dev/null | grep 'Candidate:' | grep -qv '(none)' ;;
+        dnf) dnf -q info "$1" >/dev/null 2>&1 ;;
+        pacman) pacman -Si "$1" >/dev/null 2>&1 ;;
+        zypper) zypper -q search -x "$1" >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+
+pkg_install() {
+    case "$PM" in
+        apt-get) sudo apt-get install -y "$@" ;;
+        dnf) sudo dnf install -y "$@" ;;
+        pacman) sudo pacman -S --needed "$@" ;;
+        zypper) sudo zypper install -y "$@" ;;
+    esac
+}
+
+confirm() {
+    local answer
+    if $ASSUME_YES; then return 0; fi
+    [ -t 0 ] || return 1
+    read -r -p "$1 [y/N] " answer
+    case "$answer" in [yY]|[yY][eE][sS]) return 0 ;; *) return 1 ;; esac
+}
+
+# Starship's installer puts it in ~/.local/bin; let this run find it too.
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! $SKIP_APPS; then
+    PM=""
+    for candidate in apt-get dnf pacman zypper; do
+        if command -v "$candidate" >/dev/null; then PM=$candidate; break; fi
+    done
+
+    missing=() packages=() fallback=()
+    for entry in $(apps_for "$PM"); do
+        app=${entry%%:*} pkg=${entry#*:}
+        command -v "$app" >/dev/null && continue
+        missing+=("$app")
+        if pkg_available "$pkg"; then packages+=("$pkg"); else fallback+=("$app"); fi
+    done
+
+    if [ ${#missing[@]} -gt 0 ]; then
+        echo "Ondara themes these apps, which aren't installed: ${missing[*]}"
+        if confirm "Install them now?"; then
+            if [ ${#packages[@]} -gt 0 ]; then
+                pkg_install "${packages[@]}" ||
+                    echo "Warning: could not install ${packages[*]}" >&2
+            fi
+            for app in "${fallback[@]}"; do
+                case "$app" in
+                    starship)
+                        if command -v curl >/dev/null; then
+                            mkdir -p "$HOME/.local/bin"
+                            curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin" ||
+                                echo "Warning: could not install Starship" >&2
+                        else
+                            echo "Warning: install curl to get Starship, or see https://starship.rs" >&2
+                        fi ;;
+                    ghostty)
+                        if command -v snap >/dev/null; then
+                            sudo snap install ghostty --classic ||
+                                echo "Warning: could not install Ghostty" >&2
+                        else
+                            echo "Warning: Ghostty isn't packaged for this system; see https://ghostty.org/docs/install/binary" >&2
+                        fi ;;
+                    *) echo "Warning: no package for $app; install it yourself" >&2 ;;
+                esac
+            done
+        else
+            echo "Skipping them. Install them yourself, or run this script again with --yes."
+        fi
+    fi
+fi
+
 # ---- App defaults ----
 # Give Ghostty Ondara's transparency unless its config sets its own, give GNOME
 # Terminal Ghostty's font and transparency, give btop a transparent background,
@@ -97,36 +190,26 @@ fi
 python3 app-themes/apply.py --defaults ||
     echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency or Starship's colors" >&2
 
-# ---- Migrate from the old name (Scanline) ----
-# Carry the settings over, including the internal backups of GNOME's own
-# settings, so disabling Ondara later still restores what the user had
-# before Scanline changed it. Then remove the old copy and its enabled entry.
-OLD_UUID=scanline@tmac2k.github.io
-OLD_DEST="$(dirname "$DEST")/$OLD_UUID"
-OLD_PATH=/org/gnome/shell/extensions/scanline/
-NEW_PATH=/org/gnome/shell/extensions/ondara/
-if command -v dconf >/dev/null; then
-    old_conf=$(dconf dump "$OLD_PATH" 2>/dev/null || true)
-    if [ -n "$old_conf" ] && [ -z "$(dconf dump "$NEW_PATH" 2>/dev/null || true)" ]; then
-        dconf load "$NEW_PATH" <<< "$old_conf" && dconf reset -f "$OLD_PATH" &&
-            echo "Moved Scanline settings to Ondara"
+# ---- Dock on the left ----
+# Ubuntu Dock and Dash to Dock share the dash-to-dock schema. It is either
+# system-wide (Ubuntu, Fedora's RPM) or inside a Dash to Dock installed from
+# extensions.gnome.org, which needs --schemadir. No dock, nothing to do.
+DOCK_SCHEMA=org.gnome.shell.extensions.dash-to-dock
+dock_left() {
+    if gsettings list-keys "$DOCK_SCHEMA" >/dev/null 2>&1; then
+        gsettings set "$DOCK_SCHEMA" dock-position LEFT && return 0
     fi
-fi
-ENABLED_NOW=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
-if grep -qF "'$OLD_UUID'" <<< "$ENABLED_NOW"; then
-    NEW_LIST=$(python3 - "$ENABLED_NOW" "$OLD_UUID" <<'PY'
-import ast, sys
-raw, uuid = sys.argv[1], sys.argv[2]
-items = ast.literal_eval(raw.removeprefix('@as ').strip() or '[]')
-print(repr([i for i in items if i != uuid]))
-PY
-)
-    gsettings set org.gnome.shell enabled-extensions "$NEW_LIST" 2>/dev/null &&
-        echo "Removed $OLD_UUID from enabled extensions"
-fi
-if [ -d "$OLD_DEST" ]; then
-    rm -rf "$OLD_DEST"
-    echo "Removed old install $OLD_DEST"
+    local root dir
+    for root in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share /usr/share; do
+        dir="$root/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/schemas"
+        if [ -f "$dir/gschemas.compiled" ]; then
+            gsettings --schemadir "$dir" set "$DOCK_SCHEMA" dock-position LEFT && return 0
+        fi
+    done
+    return 1
+}
+if dock_left; then
+    echo "Put the dock on the left"
 fi
 
 # Make sure Ondara is in GNOME's enabled list. Editing the setting directly

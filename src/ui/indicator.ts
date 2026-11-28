@@ -6,6 +6,7 @@ import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
+import {afterLogo} from './logo.js';
 import type {LayoutResult} from '../core/layout.js';
 import type {Strip} from '../core/model.js';
 
@@ -57,7 +58,7 @@ export class Minimap {
         if (this._button)
             return;
         this._button = new MinimapButton();
-        Main.panel.addToStatusArea('ondara-minimap', this._button, 1, 'left');
+        Main.panel.addToStatusArea('ondara-minimap', this._button, afterLogo(1), 'left');
     }
 
     update(strip: Strip | null, layout: LayoutResult | null): void {

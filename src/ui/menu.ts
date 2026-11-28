@@ -16,7 +16,7 @@ import type {UsageData} from '../core/menu/usage.js';
 
 /** Kadomo Dark's [geometry] and [font], with the kadomo template's square corners. */
 const G = {
-    width: 295,
+    width: 420,
     keysWidth: 600,
     maxRows: 10,
     rowHeight: 48,

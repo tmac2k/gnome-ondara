@@ -26,6 +26,7 @@ import {ShellPatches, ShellState} from './adapters/overview.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import {classify, guard, isIgnorable, WindowTracker} from './adapters/windows.js';
 import {ThemeService} from './adapters/theme.js';
+import {PanelStyle} from './ui/panel-style.js';
 import {WorkspacePrefs} from './adapters/workspace-prefs.js';
 import {
     monitorInfo, neighborMonitor, StripRegistry, workAreaFor, type StripRef,
@@ -34,6 +35,7 @@ import {MenuController, type MenuHostInfo} from './menu.js';
 import {FocusBorder} from './ui/border.js';
 import {Minimap} from './ui/indicator.js';
 import {WorkspaceBar} from './ui/workspace-bar.js';
+import {Logo} from './ui/logo.js';
 
 interface WinRec {
     win: Meta.Window;
@@ -81,8 +83,10 @@ export class TilingManager {
     private _shell = new ShellState();
     private _minimap = new Minimap();
     private _workspaceBar: WorkspaceBar;
+    private _logo: Logo;
     private _workspacePrefs: WorkspacePrefs;
     private _theme: ThemeService;
+    private _panelStyle: PanelStyle;
     private _menu: MenuController;
     private _tracker: WindowTracker;
     private _recs = new Map<Meta.Window, WinRec>();
@@ -104,12 +108,14 @@ export class TilingManager {
     private _tiling = false;
     private _restoring = false;
 
-    constructor(settings: SettingsAdapter, info: MenuHostInfo) {
+    constructor(settings: SettingsAdapter, info: MenuHostInfo & {path: string}) {
         this._settings = settings;
         this._keybindings = new KeybindingManager(settings);
         this._workspacePrefs = new WorkspacePrefs(settings);
         this._theme = new ThemeService(settings);
+        this._panelStyle = new PanelStyle(() => this._theme.chosen);
         this._menu = new MenuController(settings, this._theme, info);
+        this._logo = new Logo(info.path, () => this._menu.toggle());
         this._workspaceBar = new WorkspaceBar(() => settings.config.alwaysShownWorkspaces, () => this._theme.accent);
         this._tracker = new WindowTracker({
             ready: w => this._onReady(w),
@@ -144,6 +150,8 @@ export class TilingManager {
         this._menu.enable(handlers);
         this._settings.onChanged(key => this._onSettingChanged(key));
         this._theme.syncApps();
+        this._panelStyle.enable();
+        this._logo.enable();
         if (this._settings.config.numberedIndicator)
             this._workspaceBar.enable();
         this._workspacePrefs.sync();
@@ -161,6 +169,8 @@ export class TilingManager {
         this._menu.disable();
         this._keybindings.disable();
         this._workspaceBar.disable();
+        this._logo.disable();
+        this._panelStyle.disable();
         this._workspacePrefs.restore();
         this._theme.destroy();
     }
@@ -953,6 +963,7 @@ export class TilingManager {
             this._theme.themeChanged();
             this._borders.forEach(b => b.refreshStyle());
             this._workspaceBar.refresh();
+            this._panelStyle.refresh();
             return;
         }
         // The rest only matter while windows are tiled.

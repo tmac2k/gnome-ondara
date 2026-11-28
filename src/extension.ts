@@ -15,6 +15,7 @@ export default class OndaraExtension extends Extension {
         this._manager = new TilingManager(this._settings, {
             version: String(this.metadata['version-name'] ?? this.metadata.version ?? ''),
             openPreferences: () => this.openPreferences(),
+            path: this.path,
         });
         try {
             this._manager.enable();

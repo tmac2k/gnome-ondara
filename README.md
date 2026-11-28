@@ -96,10 +96,17 @@ scripts/install.sh
 
 This script installs Node.js only if you agree. Node is needed only to compile
 the TypeScript; the installed extension doesn't use it. The script then builds
-Ondara, installs it, and disables any conflicting tiling extensions. If
+Ondara, installs it, moves the dock (Ubuntu Dock or Dash to Dock) to the left
+edge of the screen, and disables any conflicting tiling extensions. If
 Node.js 18+ is missing, it offers to install it with your package manager (apt,
 dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
 yourself first.
+
+It also offers to install the terminal apps Ondara themes when they're
+missing: htop, btop, vim, Neovim, Starship and Ghostty. It uses your package
+manager where it can. Where Starship isn't packaged it runs Starship's own
+installer into `~/.local/bin`, and where Ghostty isn't packaged it installs the
+Ghostty snap if snap is available. Pass `--skip-apps` to leave them alone.
 
 To update after pulling or changing the code, run `scripts/install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME

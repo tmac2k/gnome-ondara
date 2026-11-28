@@ -12,9 +12,19 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-import {withAlpha} from '../core/menu/palette.js';
+import {afterLogo} from './logo.js';
+
 
 const ROLE = 'ondara-workspaces';
+
+/** Black or white, whichever reads better on the `#rrggbb` color. */
+function textOn(color: string): string {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color);
+    if (!m)
+        return '#ffffff';
+    const [r, g, b] = [m[1], m[2], m[3]].map(h => parseInt(h, 16));
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#0b0c16' : '#ffffff';
+}
 
 /** Windows that make a workspace count as "occupied". */
 function counts(win: Meta.Window): boolean {
@@ -67,9 +77,9 @@ class WorkspaceBarButton extends PanelMenu.Button {
             });
             if (i === active && overviewVisible)
                 button.add_style_pseudo_class('checked');
-            // A Kadomo theme tints the active number's square with its accent.
+            // A Kadomo theme fills the active number's square with its accent.
             if (i === active && accent)
-                button.set_style(`background-color: ${withAlpha(accent, overviewVisible ? 0.65 : 0.4)};`);
+                button.set_style(`background-color: ${accent}; color: ${textOn(accent)};`);
             button.connect('clicked', () => {
                 if (ws.index() === wm.get_active_workspace_index()) {
                     if (Main.overview.shouldToggleByCornerOrButton())
@@ -105,7 +115,7 @@ export class WorkspaceBar {
         if (this._button)
             return;
         this._button = new WorkspaceBarButton();
-        Main.panel.addToStatusArea(ROLE, this._button, 0, 'left');
+        Main.panel.addToStatusArea(ROLE, this._button, afterLogo(0), 'left');
 
         const wm = global.workspace_manager;
         const update = () => this._update();
