@@ -100,6 +100,8 @@ export class TilingManager {
     private _pendingMaximize = new Set<Meta.Window>();
     private _focusMonitor = 0;
     private _enabled = false;
+    /** Scrolling mode is running (strips, tracker, borders). */
+    private _tiling = false;
     private _restoring = false;
 
     constructor(settings: SettingsAdapter, info: MenuHostInfo) {
@@ -133,15 +135,60 @@ export class TilingManager {
             return;
         }
         this._enabled = true;
+        const tiling = this._settings.config.windowMode === 'scrolling';
+
+        // Always on, in either window mode: keys for the menu, terminal and
+        // browser, the Super menu, themes, and the workspace settings.
+        const handlers = this._actionHandlers();
+        this._keybindings.enable(handlers, tiling);
+        this._menu.enable(handlers);
+        this._settings.onChanged(key => this._onSettingChanged(key));
+        this._theme.syncApps();
+        if (this._settings.config.numberedIndicator)
+            this._workspaceBar.enable();
+        this._workspacePrefs.sync();
+
+        if (tiling)
+            this._startTiling();
+    }
+
+    disable(): void {
+        if (!this._enabled)
+            return;
+        this._enabled = false;
+        this._stopTiling();
+
+        this._menu.disable();
+        this._keybindings.disable();
+        this._workspaceBar.disable();
+        this._workspacePrefs.restore();
+        this._theme.destroy();
+    }
+
+    /** Switch between scrolling and floating at runtime (the window-mode setting). */
+    private _setWindowMode(tiling: boolean): void {
+        if (tiling === this._tiling)
+            return;
+        if (tiling) {
+            this._keybindings.setTiling(true);
+            this._startTiling();
+        } else {
+            // Saves the layout, so switching back to scrolling restores it.
+            this._stopTiling();
+            this._keybindings.setTiling(false);
+        }
+    }
+
+    /** Take over window placement: Scrolling mode. */
+    private _startTiling(): void {
+        if (this._tiling)
+            return;
+        this._tiling = true;
         this._warnAboutConflicts();
 
         this._patches.enable(w => this._placer.isOffscreen(w));
         this._shell.onChange = guard('shell-state', () => this._updateBorders());
         this._shell.enable();
-
-        const handlers = this._actionHandlers();
-        this._keybindings.enable(handlers);
-        this._menu.enable(handlers);
 
         this._connect(global.display, 'notify::focus-window', () => this._onFocusChanged());
         this._connect(global.display, 'grab-op-begin', (_d: Meta.Display, win: Meta.Window, op: Meta.GrabOp) => this._onGrabBegin(win, op));
@@ -156,14 +203,8 @@ export class TilingManager {
         this._mutterSettings = new Gio.Settings({schema_id: 'org.gnome.mutter'});
         this._connect(this._mutterSettings, 'changed::workspaces-only-on-primary', () => this._rebuildAll());
 
-        this._settings.onChanged(key => this._onSettingChanged(key));
-        this._theme.syncApps();
-
         if (this._settings.config.showIndicator)
             this._minimap.enable();
-        if (this._settings.config.numberedIndicator)
-            this._workspaceBar.enable();
-        this._workspacePrefs.sync();
 
         this._createBorders();
 
@@ -174,10 +215,11 @@ export class TilingManager {
         this._adoptExisting(existing);
     }
 
-    disable(): void {
-        if (!this._enabled)
+    /** Hand every window back to GNOME as a normal floating window. */
+    private _stopTiling(): void {
+        if (!this._tiling)
             return;
-        this._enabled = false;
+        this._tiling = false;
         this._saveState();
 
         this._tracker.disable();
@@ -188,14 +230,9 @@ export class TilingManager {
             GLib.source_remove(id);
         this._sources.clear();
 
-        this._menu.disable();
-        this._keybindings.disable();
         this._patches.disable();
         this._shell.disable();
         this._minimap.disable();
-        this._workspaceBar.disable();
-        this._workspacePrefs.restore();
-        this._theme.destroy();
         this._borders.forEach(b => b.destroy());
         this._borders = [];
 
@@ -488,7 +525,7 @@ export class TilingManager {
     }
 
     private _updateBorders(): void {
-        if (!this._enabled)
+        if (!this._tiling)
             return;
         const cfg = this._settings.config;
         const hidden = this._shell.overviewVisible || this._shell.locked || cfg.borderWidth <= 0;
@@ -881,7 +918,11 @@ export class TilingManager {
             this._keybindings.refresh();
             return;
         }
+        // Settings that apply in either window mode.
         switch (key) {
+        case 'window-mode':
+            this._setWindowMode(cfg.windowMode === 'scrolling');
+            return;
         case 'manage-workspace-keys':
         case 'numbered-workspace-keys':
             this._keybindings.refresh();
@@ -905,20 +946,25 @@ export class TilingManager {
             else
                 this._keybindings.restoreEdgeTiling();
             return;
-        case 'show-indicator':
-            if (cfg.showIndicator)
-                this._minimap.enable();
-            else
-                this._minimap.disable();
-            this._relayoutAll(false);
+        case 'theme-backgrounds':
+            this._theme.backgroundChanged();
             return;
         case 'theme':
             this._theme.themeChanged();
             this._borders.forEach(b => b.refreshStyle());
             this._workspaceBar.refresh();
             return;
-        case 'theme-backgrounds':
-            this._theme.backgroundChanged();
+        }
+        // The rest only matter while windows are tiled.
+        if (!this._tiling)
+            return;
+        switch (key) {
+        case 'show-indicator':
+            if (cfg.showIndicator)
+                this._minimap.enable();
+            else
+                this._minimap.disable();
+            this._relayoutAll(false);
             return;
         case 'float-rules':
             for (const rec of [...this._recs.values()])

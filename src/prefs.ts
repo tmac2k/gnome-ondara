@@ -136,6 +136,13 @@ function group(title: string, description?: string): Adw.PreferencesGroup {
 function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({title: 'Layout', icon_name: 'view-dual-symbolic'});
 
+    const mode = group('Window mode', 'Also under Windows in the Super menu. Switching takes effect right away.');
+    mode.add(enumRow(settings, 'window-mode', 'Windows', [
+        ['scrolling', 'Scrolling: tile in columns on a scrolling strip'],
+        ['floating', 'Floating: normal GNOME windows'],
+    ]));
+    page.add(mode);
+
     const spacing = group('Spacing');
     spacing.add(spinRow(settings, 'gap', 'Gap', 0, 100, 1, 'Space between columns and tiles (px). Keep it at least as wide as the focus border.'));
     spacing.add(spinRow(settings, 'outer-margin', 'Outer margin', 0, 200, 1, 'Space around the strip (px)'));

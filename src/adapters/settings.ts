@@ -7,8 +7,10 @@ import type {NewWindowPosition} from '../core/ops.js';
 import {DEFAULT_FLOAT_RULES, parsePresets, parseRules, parseWidth, type FloatRule} from '../core/rules.js';
 
 export type MoveMode = 'tuck' | 'swap';
+export type WindowMode = 'scrolling' | 'floating';
 
 export interface Config {
+    windowMode: WindowMode;
     gap: number;
     outerMargin: number;
     widthPresets: number[];
@@ -72,6 +74,7 @@ export class SettingsAdapter {
         const rulesJson = s.get_string('float-rules');
         const gap = s.get_int('gap');
         this.config = {
+            windowMode: s.get_string('window-mode') as WindowMode,
             gap,
             outerMargin: s.get_int('outer-margin'),
             widthPresets: parsePresets(s.get_strv('width-presets')),

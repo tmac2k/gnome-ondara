@@ -14,7 +14,19 @@
     <value nick="swap" value="1"/>
   </enum>
 
+  <enum id="org.gnome.shell.extensions.ondara.WindowMode">
+    <value nick="scrolling" value="0"/>
+    <value nick="floating" value="1"/>
+  </enum>
+
   <schema id="org.gnome.shell.extensions.ondara" path="/org/gnome/shell/extensions/ondara/">
+    <!-- Window mode -->
+    <key name="window-mode" enum="org.gnome.shell.extensions.ondara.WindowMode">
+      <default>'scrolling'</default>
+      <summary>Window mode: scrolling (tiled columns) or floating (GNOME's normal windows)</summary>
+      <description>Floating turns off tiling and its keybindings; the Super menu, themes and workspace settings stay. Switching takes effect immediately.</description>
+    </key>
+
     <!-- Layout -->
     <key name="gap" type="i">
       <range min="0" max="100"/>

@@ -21,6 +21,9 @@ export const ACTIONS = [
 
 export type Action = typeof ACTIONS[number];
 
+/** Actions that stay bound in floating mode; the rest drive the tiling. */
+const GLOBAL_ACTIONS: readonly Action[] = ['open-menu', 'open-terminal', 'open-browser'];
+
 /** Schemas scanned for accelerators that collide with ours. */
 const CONFLICT_SCHEMAS = [
     'org.gnome.desktop.wm.keybindings',
@@ -73,6 +76,9 @@ function strvKeys(settings: Gio.Settings): string[] {
 export class KeybindingManager {
     private _settings: SettingsAdapter;
     private _registered: string[] = [];
+    private _handlers: Record<Action, () => void> | null = null;
+    /** Tiling keys are bound and GNOME's conflicting ones cleared (scrolling mode). */
+    private _tiling = true;
     private _gsettingsCache = new Map<string, Gio.Settings | null>();
 
     constructor(settings: SettingsAdapter) {
@@ -98,20 +104,51 @@ export class KeybindingManager {
     ourAccelerators(): string[] {
         const s = this._settings.gsettings;
         return [
-            ...ACTIONS.flatMap(a => s.get_strv(`keybinding-${a}`)),
+            ...this._activeActions().flatMap(a => s.get_strv(`keybinding-${a}`)),
             ...Object.values(this._workspaceKeys()).flat(),
         ];
     }
 
-    enable(handlers: Record<Action, () => void>): void {
+    private _activeActions(): readonly Action[] {
+        return this._tiling ? ACTIONS : GLOBAL_ACTIONS;
+    }
+
+    enable(handlers: Record<Action, () => void>, tiling: boolean): void {
+        this._handlers = handlers;
+        this._tiling = tiling;
         // A leftover backup means we crashed last time: restore it first.
         this.restoreConflicts();
         this.clearConflicts();
         this.addWorkspaceKeys();
-        this.disableEdgeTiling();
+        if (tiling)
+            this.disableEdgeTiling();
+        else
+            this.restoreEdgeTiling();
+        this._register();
+    }
 
+    /**
+     * Switch between scrolling (all keys, GNOME's conflicting keys cleared,
+     * edge tiling off) and floating (only the global keys; GNOME's own
+     * Super+arrow keys and edge tiling come back). No relogin needed.
+     */
+    setTiling(tiling: boolean): void {
+        if (!this._handlers || tiling === this._tiling)
+            return;
+        this._unregister();
+        this._tiling = tiling;
+        this.refresh();
+        if (tiling)
+            this.disableEdgeTiling();
+        else
+            this.restoreEdgeTiling();
+        this._register();
+    }
+
+    private _register(): void {
+        const handlers = this._handlers!;
         const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
-        for (const action of ACTIONS) {
+        for (const action of this._activeActions()) {
             const name = `keybinding-${action}`;
             // The menu's key also works while the menu (a POPUP grab) is open, to close it.
             const actionModes = action === 'open-menu' ? modes | Shell.ActionMode.POPUP : modes;
@@ -124,10 +161,15 @@ export class KeybindingManager {
         }
     }
 
-    disable(): void {
+    private _unregister(): void {
         for (const name of this._registered)
             Main.wm.removeKeybinding(name);
         this._registered = [];
+    }
+
+    disable(): void {
+        this._unregister();
+        this._handlers = null;
         this.restoreConflicts();
         this.removeWorkspaceKeys();
         this.restoreEdgeTiling();
@@ -218,7 +260,7 @@ export class KeybindingManager {
     }
 
     disableEdgeTiling(): void {
-        if (!this._settings.config.disableEdgeTiling)
+        if (!this._tiling || !this._settings.config.disableEdgeTiling)
             return;
         const mutter = this._schema('org.gnome.mutter');
         if (!mutter)

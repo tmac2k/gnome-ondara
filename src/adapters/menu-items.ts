@@ -1,5 +1,5 @@
 // What the Super menu lists: Kadomo Menu's structure on GNOME. Home holds
-// Apps, Appearance (Themes, Backgrounds), Windows (Ondara's actions), Keybinds,
+// Apps, Appearance (Themes, Backgrounds), Windows (Scrolling or Floating mode), Keybinds,
 // About, and System (with GNOME Settings panels).
 
 import Gio from 'gi://Gio';
@@ -16,7 +16,7 @@ import {allPalettes} from '../core/menu/palette.js';
 import {backgroundLabel} from './backgrounds.js';
 import {DOCK_CHOICES, DOCK_EXTENSION_UUIDS, dockTransparencyLabel, type DockService, type DockTransparency} from './dock.js';
 import type {Action} from './keybindings.js';
-import type {SettingsAdapter} from './settings.js';
+import type {SettingsAdapter, WindowMode} from './settings.js';
 import type {ThemeService} from './theme.js';
 
 export interface MenuContext {
@@ -39,7 +39,7 @@ function home(): MenuItem[] {
         category(Categories.appearance, 'Appearance', 'preferences-desktop-appearance-symbolic', 1, ROOT, ['theme', 'look', 'wallpaper']),
         category(Categories.themes, 'Themes', 'applications-graphics-symbolic', 0, Categories.appearance, ['theme', 'colors', 'kadomo']),
         category(Categories.backgrounds, 'Backgrounds', 'preferences-desktop-wallpaper-symbolic', 1, Categories.appearance, ['wallpaper', 'background', 'desktop']),
-        category(Categories.windows, 'Windows', 'view-grid-symbolic', 2, ROOT, ['tiling', 'columns', 'ondara']),
+        category(Categories.windows, 'Windows', 'view-grid-symbolic', 2, ROOT, ['tiling', 'floating', 'mode', 'columns', 'ondara']),
         category(Categories.keybinds, 'Keybinds', 'input-keyboard-symbolic', 3, ROOT, ['shortcuts', 'keys', 'help']),
         category(Categories.about, 'About', 'help-about-symbolic', 5, ROOT, ['ondara', 'menu', 'preferences', 'reload']),
         category(Categories.system, 'System', 'system-shutdown-symbolic', 6, ROOT, ['power', 'shutdown', 'sound']),
@@ -237,69 +237,25 @@ function backgroundItems(ctx: MenuContext): MenuItem[] {
 
 // ---------------------------------------------------------------- windows
 
-const WINDOW_ACTIONS: [Action, string, string, string[]][] = [
-    ['center-column', 'Center Column', 'format-justify-center-symbolic', ['middle']],
-    ['maximize-column', 'Maximize Column', 'view-fullscreen-symbolic', ['full width', 'zoom']],
-    ['fullscreen', 'Toggle Fullscreen', 'view-fullscreen-symbolic', []],
-    ['toggle-float', 'Toggle Floating', 'window-restore-symbolic', ['float', 'tile']],
-    ['cycle-width', 'Cycle Width', 'view-dual-symbolic', ['resize', 'preset']],
-    ['grow', 'Make Column Wider', 'list-add-symbolic', ['resize', 'grow']],
-    ['shrink', 'Make Column Narrower', 'list-remove-symbolic', ['resize', 'shrink']],
-    ['reset-size', 'Reset Size', 'view-refresh-symbolic', ['width', 'height']],
-    ['focus-first', 'Focus First Column', 'go-first-symbolic', ['home']],
-    ['focus-last', 'Focus Last Column', 'go-last-symbolic', ['end']],
-    ['move-monitor-left', 'Move to Monitor on the Left', 'go-previous-symbolic', ['display', 'screen']],
-    ['move-monitor-right', 'Move to Monitor on the Right', 'go-next-symbolic', ['display', 'screen']],
+const WINDOW_MODES: [WindowMode, string, string, string, string[]][] = [
+    ['scrolling', 'Scrolling', 'Windows tile in columns on a scrolling strip', 'view-grid-symbolic', ['tiling', 'tile', 'columns', 'strip']],
+    ['floating', 'Floating', 'Normal GNOME windows you move and resize freely', 'window-restore-symbolic', ['float', 'free', 'normal', 'stacking']],
 ];
 
 function windows(ctx: MenuContext): MenuItem[] {
-    const s = ctx.settings.gsettings;
-    const items: MenuItem[] = WINDOW_ACTIONS.map(([action, title, icon, keywords], i) => ({
-        id: `win:${action}`,
+    const mode = ctx.settings.config.windowMode;
+    return WINDOW_MODES.map(([id, title, subtitle, icon, keywords], i) => ({
+        id: `win:mode-${id}`,
         title,
+        subtitle,
         kind: 'action',
         parent: Categories.windows,
         order: i,
         icon,
-        keywords: ['window', ...keywords],
-        hint: formatAccels(s.get_strv(`keybinding-${action}`)),
-        run: ctx.actions[action],
+        keywords: ['window', 'mode', ...keywords],
+        current: id === mode,
+        run: () => ctx.settings.gsettings.set_string('window-mode', id),
     }));
-    items.push({
-        id: 'win:close',
-        title: 'Close Window',
-        kind: 'action',
-        parent: Categories.windows,
-        order: 90,
-        icon: 'window-close-symbolic',
-        keywords: ['window', 'quit'],
-        run: () => global.display.focus_window?.delete(global.get_current_time()),
-    });
-
-    const moveTo = 'windows/move-to-workspace';
-    items.push(category(moveTo, 'Move to Workspace', 'go-jump-symbolic', 80, Categories.windows, ['workspace', 'send']));
-    const wm = global.workspace_manager;
-    for (let i = 0; i < wm.get_n_workspaces(); i++) {
-        items.push({
-            id: `win:to-workspace-${i + 1}`,
-            title: `Workspace ${i + 1}`,
-            kind: 'action',
-            parent: moveTo,
-            order: i,
-            icon: 'go-jump-symbolic',
-            searchable: false,
-            hint: i < 9 && ctx.settings.config.numberedWorkspaceKeys ? `Super Shift ${i + 1}` : undefined,
-            run: () => {
-                const win = global.display.focus_window;
-                const ws = global.workspace_manager.get_workspace_by_index(i);
-                if (!win || !ws)
-                    return;
-                win.change_workspace(ws);
-                ws.activate_with_focus(win, global.get_current_time());
-            },
-        });
-    }
-    return items;
 }
 
 // ---------------------------------------------------------------- keybinds
@@ -360,7 +316,11 @@ function keybinds(ctx: MenuContext): MenuItem[] {
 
     heading('Menu');
     row('open-menu', formatAccels(s.get_strv('keybinding-open-menu')), 'Open this menu');
+    // Floating mode leaves only the app keys bound; GNOME's own keys apply.
+    const tiling = ctx.settings.config.windowMode === 'scrolling';
     for (const [section, actions] of KEY_SECTIONS) {
+        if (!tiling && section !== 'Apps')
+            continue;
         heading(section);
         for (const [action, title] of actions)
             row(action, formatAccels(s.get_strv(`keybinding-${action}`)), title);

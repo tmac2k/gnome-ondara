@@ -35,6 +35,18 @@ See [docs/SPEC.md](docs/SPEC.md) for the full product spec.
 
 You can rebind every key in the preferences window.
 
+## Window modes
+
+Open the Super menu with **Super+Space** and choose **Windows**:
+
+- **Scrolling** (the default) tiles windows in columns on a scrolling strip.
+- **Floating** gives every window back to GNOME as a normal floating window.
+  Only Super+Space, Super+Enter and Super+Shift+Enter stay bound. GNOME's own
+  Super+arrow keys and edge tiling come back.
+
+The switch happens right away, with no need to log out. When you switch back
+to Scrolling, your previous column layout comes back.
+
 ## Themes
 
 Open the Super menu with **Super+Space** and choose **Appearance → Themes**.
