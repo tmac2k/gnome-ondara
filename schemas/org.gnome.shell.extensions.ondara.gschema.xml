@@ -85,8 +85,9 @@
       <summary>Focus border width (px), 0 disables it</summary>
     </key>
     <key name="border-color" type="s">
-      <default>'accent'</default>
-      <summary>Focus border color: 'accent' or a CSS color</summary>
+      <default>'theme'</default>
+      <summary>Focus border color: 'theme', 'accent' or a CSS color</summary>
+      <description>'theme' uses the Kadomo theme's accent, or GNOME's accent color when no theme is chosen.</description>
     </key>
     <key name="border-radius" type="i">
       <range min="0" max="50"/>
@@ -150,6 +151,25 @@
       <description>Each rule: {"app": regex, "title": regex, "action": "float"|"tile", "width": "0.5"|"800px"}.</description>
     </key>
 
+    <!-- Super menu and Kadomo themes -->
+    <key name="theme" type="s">
+      <default>''</default>
+      <summary>Kadomo theme (folder name, e.g. 'tmac2k'); empty until one is picked</summary>
+      <description>Styles the Super menu, the focus border and the workspace numbers. With theme-applies-desktop on, picking a theme also sets GNOME's style, accent color and wallpaper.</description>
+    </key>
+    <key name="theme-applies-desktop" type="b">
+      <default>true</default>
+      <summary>Picking a theme also sets GNOME's light/dark style, accent color and wallpaper</summary>
+    </key>
+    <key name="theme-background-index" type="i">
+      <default>0</default>
+      <summary>Internal: which of the theme's wallpapers is showing</summary>
+    </key>
+    <key name="menu-usage" type="s">
+      <default>''</default>
+      <summary>Internal: Super menu history and favorites (JSON)</summary>
+    </key>
+
     <!-- Internal state (crash-safe backups) -->
     <key name="saved-state" type="s">
       <default>''</default>
@@ -196,6 +216,7 @@
     <key name="keybinding-focus-monitor-right" type="as"><default><![CDATA[['<Super>period']]]></default><summary>Focus monitor to the right</summary></key>
     <key name="keybinding-focus-monitor-left" type="as"><default><![CDATA[['<Super>comma']]]></default><summary>Focus monitor to the left</summary></key>
     <key name="keybinding-move-monitor-right" type="as"><default><![CDATA[['<Super><Shift><Alt>Right']]]></default><summary>Move window to the monitor on the right</summary></key>
+    <key name="keybinding-open-menu" type="as"><default><![CDATA[['<Super>space']]]></default><summary>Open the Super menu</summary></key>
     <key name="keybinding-move-monitor-left" type="as"><default><![CDATA[['<Super><Shift><Alt>Left']]]></default><summary>Move window to the monitor on the left</summary></key>
   </schema>
 </schemalist>

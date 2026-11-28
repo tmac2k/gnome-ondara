@@ -24,10 +24,12 @@ import {KeybindingManager, type Action} from './adapters/keybindings.js';
 import {ShellPatches, ShellState} from './adapters/overview.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import {classify, guard, isIgnorable, WindowTracker} from './adapters/windows.js';
+import {ThemeService} from './adapters/theme.js';
 import {WorkspacePrefs} from './adapters/workspace-prefs.js';
 import {
     monitorInfo, neighborMonitor, StripRegistry, workAreaFor, type StripRef,
 } from './adapters/workspaces.js';
+import {MenuController, type MenuHostInfo} from './menu.js';
 import {FocusBorder} from './ui/border.js';
 import {Minimap} from './ui/indicator.js';
 import {WorkspaceBar} from './ui/workspace-bar.js';
@@ -79,6 +81,8 @@ export class TilingManager {
     private _minimap = new Minimap();
     private _workspaceBar: WorkspaceBar;
     private _workspacePrefs: WorkspacePrefs;
+    private _theme: ThemeService;
+    private _menu: MenuController;
     private _tracker: WindowTracker;
     private _recs = new Map<Meta.Window, WinRec>();
     private _byId = new Map<number, WinRec>();
@@ -97,11 +101,13 @@ export class TilingManager {
     private _enabled = false;
     private _restoring = false;
 
-    constructor(settings: SettingsAdapter) {
+    constructor(settings: SettingsAdapter, info: MenuHostInfo) {
         this._settings = settings;
         this._keybindings = new KeybindingManager(settings);
         this._workspacePrefs = new WorkspacePrefs(settings);
-        this._workspaceBar = new WorkspaceBar(() => settings.config.alwaysShownWorkspaces);
+        this._theme = new ThemeService(settings);
+        this._menu = new MenuController(settings, this._theme, info);
+        this._workspaceBar = new WorkspaceBar(() => settings.config.alwaysShownWorkspaces, () => this._theme.accent);
         this._tracker = new WindowTracker({
             ready: w => this._onReady(w),
             unmanaging: w => this._onUnmanaging(w),
@@ -132,7 +138,9 @@ export class TilingManager {
         this._shell.onChange = guard('shell-state', () => this._updateBorders());
         this._shell.enable();
 
-        this._keybindings.enable(this._actionHandlers());
+        const handlers = this._actionHandlers();
+        this._keybindings.enable(handlers);
+        this._menu.enable(handlers);
 
         this._connect(global.display, 'notify::focus-window', () => this._onFocusChanged());
         this._connect(global.display, 'grab-op-begin', (_d: Meta.Display, win: Meta.Window, op: Meta.GrabOp) => this._onGrabBegin(win, op));
@@ -178,12 +186,14 @@ export class TilingManager {
             GLib.source_remove(id);
         this._sources.clear();
 
+        this._menu.disable();
         this._keybindings.disable();
         this._patches.disable();
         this._shell.disable();
         this._minimap.disable();
         this._workspaceBar.disable();
         this._workspacePrefs.restore();
+        this._theme.destroy();
         this._borders.forEach(b => b.destroy());
         this._borders = [];
 
@@ -468,7 +478,7 @@ export class TilingManager {
 
     private _createBorders(): void {
         this._borders.forEach(b => b.destroy());
-        this._borders = Main.layoutManager.monitors.map(() => new FocusBorder(this._settings.config));
+        this._borders = Main.layoutManager.monitors.map(() => new FocusBorder(this._settings.config, () => this._theme.accent));
     }
 
     private _syncBorders(): void {
@@ -863,6 +873,8 @@ export class TilingManager {
         if (!this._enabled)
             return;
         const cfg = this._settings.config;
+        // Keys, workspace settings and the theme all show up in the Super menu.
+        this._menu.settingChanged();
         if (key.startsWith('keybinding-')) {
             this._keybindings.refresh();
             return;
@@ -897,6 +909,13 @@ export class TilingManager {
             else
                 this._minimap.disable();
             this._relayoutAll(false);
+            return;
+        case 'theme':
+            this._theme.themeChanged();
+            this._borders.forEach(b => b.refreshStyle());
+            this._workspaceBar.refresh();
+            return;
+        case 'theme-applies-desktop':
             return;
         case 'float-rules':
             for (const rec of [...this._recs.values()])
@@ -1077,6 +1096,7 @@ export class TilingManager {
             'focus-monitor-left': () => this._focusMonitorDir('left'),
             'move-monitor-right': () => this._moveToMonitor('right'),
             'move-monitor-left': () => this._moveToMonitor('left'),
+            'open-menu': () => this._menu.toggle(),
         };
         for (const k of Object.keys(h) as Action[])
             h[k] = guard(`action ${k}`, h[k]);

@@ -12,7 +12,10 @@ export default class OndaraExtension extends Extension {
 
     enable(): void {
         this._settings = new SettingsAdapter(this.getSettings());
-        this._manager = new TilingManager(this._settings);
+        this._manager = new TilingManager(this._settings, {
+            version: String(this.metadata['version-name'] ?? this.metadata.version ?? ''),
+            openPreferences: () => this.openPreferences(),
+        });
         try {
             this._manager.enable();
         } catch (e) {

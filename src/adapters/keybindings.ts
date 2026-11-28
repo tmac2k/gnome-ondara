@@ -16,6 +16,7 @@ export const ACTIONS = [
     'toggle-float', 'reset-size', 'focus-first', 'focus-last',
     'focus-monitor-right', 'focus-monitor-left',
     'move-monitor-right', 'move-monitor-left',
+    'open-menu',
 ] as const;
 
 export type Action = typeof ACTIONS[number];
@@ -112,8 +113,10 @@ export class KeybindingManager {
         const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
         for (const action of ACTIONS) {
             const name = `keybinding-${action}`;
+            // The menu's key also works while the menu (a POPUP grab) is open, to close it.
+            const actionModes = action === 'open-menu' ? modes | Shell.ActionMode.POPUP : modes;
             const result = Main.wm.addKeybinding(
-                name, this._settings.gsettings, Meta.KeyBindingFlags.NONE, modes, handlers[action]);
+                name, this._settings.gsettings, Meta.KeyBindingFlags.NONE, actionModes, handlers[action]);
             if (result !== Meta.KeyBindingAction.NONE)
                 this._registered.push(name);
             else

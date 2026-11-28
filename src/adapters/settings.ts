@@ -125,7 +125,10 @@ export class SettingsAdapter {
     }
 }
 
-const INTERNAL_KEYS = new Set(['saved-state', 'keybinding-backup', 'added-workspace-keys', 'edge-tiling-backup', 'workspace-prefs-backup']);
+const INTERNAL_KEYS = new Set([
+    'saved-state', 'keybinding-backup', 'added-workspace-keys', 'edge-tiling-backup', 'workspace-prefs-backup',
+    'theme-background-index', 'menu-usage',
+]);
 
 function isInternalKey(key: string): boolean {
     return INTERNAL_KEYS.has(key);

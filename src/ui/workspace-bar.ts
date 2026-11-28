@@ -12,6 +12,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
+import {withAlpha} from '../core/menu/palette.js';
+
 const ROLE = 'ondara-workspaces';
 
 /** Windows that make a workspace count as "occupied". */
@@ -42,7 +44,7 @@ class WorkspaceBarButton extends PanelMenu.Button {
         return Main.wm.handleWorkspaceScroll(event);
     }
 
-    rebuild(overviewVisible: boolean, alwaysShown: number) {
+    rebuild(overviewVisible: boolean, alwaysShown: number, accent: string | null) {
         this._box.destroy_all_children();
         const wm = global.workspace_manager;
         const active = wm.get_active_workspace_index();
@@ -65,6 +67,9 @@ class WorkspaceBarButton extends PanelMenu.Button {
             });
             if (i === active && overviewVisible)
                 button.add_style_pseudo_class('checked');
+            // A Kadomo theme tints the active number's square with its accent.
+            if (i === active && accent)
+                button.set_style(`background-color: ${withAlpha(accent, overviewVisible ? 0.65 : 0.4)};`);
             button.connect('clicked', () => {
                 if (ws.index() === wm.get_active_workspace_index()) {
                     if (Main.overview.shouldToggleByCornerOrButton())
@@ -82,12 +87,14 @@ type WorkspaceBarButtonType = InstanceType<typeof WorkspaceBarButton>;
 
 export class WorkspaceBar {
     private _alwaysShown: () => number;
+    private _accent: () => string | null;
     private _button: WorkspaceBarButtonType | null = null;
     private _signals: [{disconnect(id: number): void}, number][] = [];
     private _wsSignals = new Map<Meta.Workspace, number[]>();
 
-    constructor(alwaysShown: () => number) {
+    constructor(alwaysShown: () => number, accent: () => string | null = () => null) {
         this._alwaysShown = alwaysShown;
+        this._accent = accent;
     }
 
     refresh(): void {
@@ -163,7 +170,7 @@ export class WorkspaceBar {
 
     private _update(): void {
         try {
-            this._button?.rebuild(Main.overview.visible, this._alwaysShown());
+            this._button?.rebuild(Main.overview.visible, this._alwaysShown(), this._accent());
         } catch (e) {
             logError(e as Error, '[Ondara] workspace bar');
         }

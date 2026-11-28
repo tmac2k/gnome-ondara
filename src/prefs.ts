@@ -8,9 +8,11 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {allPalettes} from './core/menu/palette.js';
 import {DEFAULT_FLOAT_RULES, parseRules, type FloatRule} from './core/rules.js';
 
 const KEYBINDINGS: [string, string][] = [
+    ['open-menu', 'Open the Super menu'],
     ['focus-left', 'Focus previous column'],
     ['focus-right', 'Focus next column'],
     ['focus-up', 'Focus tile above'],
@@ -191,10 +193,36 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
 function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({title: 'Appearance', icon_name: 'preferences-desktop-appearance-symbolic'});
 
+    // Kadomo themes: the same list as the Super menu's Appearance › Kadomo Themes.
+    const themes = group('Kadomo theme', 'Styles the Super menu (Super+Space), the focus border and the workspace numbers.');
+    const palettes = allPalettes();
+    const themeRow = new Adw.ComboRow({
+        title: 'Theme',
+        model: Gtk.StringList.new(['None (follow GNOME)', ...palettes.map(p => p.name)]),
+    });
+    const syncTheme = () => {
+        const id = settings.get_string('theme');
+        const i = palettes.findIndex(p => p.id === id);
+        const want = i >= 0 ? i + 1 : 0;
+        if (themeRow.selected !== want)
+            themeRow.selected = want;
+    };
+    syncTheme();
+    settings.connect('changed::theme', syncTheme);
+    themeRow.connect('notify::selected', () => {
+        const id = themeRow.selected === 0 ? '' : palettes[themeRow.selected - 1]?.id ?? '';
+        if (settings.get_string('theme') !== id)
+            settings.set_string('theme', id);
+    });
+    themes.add(themeRow);
+    themes.add(switchRow(settings, 'theme-applies-desktop', 'Also style GNOME',
+        "Picking a theme in the menu also sets GNOME's light/dark style, nearest accent color, and wallpaper"));
+    page.add(themes);
+
     const border = group('Focus border');
     border.add(spinRow(settings, 'border-width', 'Width', 0, 20, 1, '0 turns the border off'));
 
-    const accent = new Adw.SwitchRow({title: 'Use accent color', subtitle: 'Follow Settings → Appearance → Accent color'});
+    const accent = new Adw.SwitchRow({title: 'Use theme color', subtitle: "The Kadomo theme's accent, or GNOME's accent color when no theme is chosen"});
     const colorRow = new Adw.ActionRow({title: 'Color'});
     const dialog = new Gtk.ColorDialog({with_alpha: true});
     const colorButton = new Gtk.ColorDialogButton({dialog, valign: Gtk.Align.CENTER});
@@ -203,7 +231,7 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
 
     const syncColor = () => {
         const value = settings.get_string('border-color');
-        const isAccent = !value || value === 'accent';
+        const isAccent = !value || value === 'accent' || value === 'theme';
         accent.active = isAccent;
         colorRow.sensitive = !isAccent;
         if (!isAccent) {
@@ -215,9 +243,10 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
     syncColor();
     settings.connect('changed::border-color', syncColor);
     accent.connect('notify::active', () => {
+        const current = settings.get_string('border-color');
         if (accent.active)
-            settings.set_string('border-color', 'accent');
-        else if (settings.get_string('border-color') === 'accent')
+            settings.set_string('border-color', 'theme');
+        else if (current === 'accent' || current === 'theme')
             settings.set_string('border-color', colorButton.rgba.to_string());
     });
     colorButton.connect('notify::rgba', () => {

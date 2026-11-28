@@ -26,10 +26,13 @@ export class FocusBorder {
     private _actorSignals: number[] = [];
     private _winSignals: number[] = [];
     private _config: Config;
+    private _themeAccent: () => string | null;
     private _active = true;
 
-    constructor(config: Config) {
+    /** `themeAccent` gives the Kadomo theme's accent, or null when no theme is chosen. */
+    constructor(config: Config, themeAccent: () => string | null = () => null) {
         this._config = config;
+        this._themeAccent = themeAccent;
         this._widget = new St.Widget({
             name: 'ondara-focus-border',
             reactive: false,
@@ -53,7 +56,9 @@ export class FocusBorder {
     private _applyStyle(): void {
         const c = this._config;
         let color = c.borderColor.trim();
-        if (!color || color === 'accent')
+        if (!color || color === 'theme')
+            color = this._themeAccent() ?? 'accent';
+        if (color === 'accent')
             color = accentSupported() ? '-st-accent-color' : FALLBACK_ACCENT;
         // Toggle a no-op property so St re-resolves -st-accent-color after the
         // accent changes.
