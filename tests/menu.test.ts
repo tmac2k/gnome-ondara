@@ -89,9 +89,21 @@ describe('catalog and model', () => {
         expect(m.breadcrumb).toEqual(['System']);
         expect(m.selectedItem?.id).toBe('sys:lock');
         m.move(-1);
+        expect(m.selectedItem?.id).toBe('sys:off');
+        m.move(1);
         expect(m.selectedItem?.id).toBe('sys:lock');
         expect(m.back()).toBe(true);
         expect(m.selectedItem?.id).toBe(Categories.system);
+    });
+
+    it('wraps arrow movement around the ends', () => {
+        const m = model();
+        m.first();
+        expect(titles(m)[m.selection]).toBe('Apps');
+        m.move(-1);
+        expect(titles(m)[m.selection]).toBe('System');
+        m.move(1);
+        expect(titles(m)[m.selection]).toBe('Apps');
     });
 
     it('runs, records usage, and closes', () => {

@@ -266,14 +266,20 @@ export class MenuModel {
         this._rebuild();
     }
 
-    /** Step `delta` selectable rows up or down, stopping at the ends. */
+    /** Step `delta` selectable rows up or down, wrapping around at the ends. */
     move(delta: number): void {
+        const len = this.rows.length;
         const dir = Math.sign(delta);
+        if (len === 0 || dir === 0)
+            return;
         for (let n = 0; n < Math.abs(delta); n++) {
-            let i = this.selection + dir;
-            while (i >= 0 && i < this.rows.length && !this._selectable(i))
-                i += dir;
-            if (i < 0 || i >= this.rows.length)
+            let i = this.selection;
+            for (let tries = 0; tries < len; tries++) {
+                i = (i + dir + len) % len;
+                if (this._selectable(i))
+                    break;
+            }
+            if (!this._selectable(i))
                 break;
             this.selection = i;
         }
