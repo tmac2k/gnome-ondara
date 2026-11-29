@@ -22,6 +22,7 @@ import {WindowPlacer} from './adapters/apply.js';
 import {isAnyMaximized, isClickFocus, releaseCompat, unmaximize} from './adapters/compat.js';
 import {KeybindingManager, type Action} from './adapters/keybindings.js';
 import {openBrowser, openTerminal} from './adapters/launch.js';
+import {LockScreenDelay} from './adapters/lock-screen.js';
 import {ShellPatches, ShellState, WorkspacePopupPatch} from './adapters/overview.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import {classify, guard, isIgnorable, WindowTracker} from './adapters/windows.js';
@@ -81,6 +82,7 @@ export class TilingManager {
     private _keybindings: KeybindingManager;
     private _patches = new ShellPatches();
     private _workspacePopup = new WorkspacePopupPatch();
+    private _lockScreen = new LockScreenDelay();
     private _shell = new ShellState();
     private _minimap = new Minimap();
     private _workspaceBar: WorkspaceBar;
@@ -158,6 +160,7 @@ export class TilingManager {
         this._workspacePrefs.sync();
         if (this._settings.config.hideWorkspacePopup)
             this._workspacePopup.enable();
+        this._lockScreen.enable(this._settings.config.lockBlankDelay);
 
         if (tiling)
             this._startTiling();
@@ -176,6 +179,7 @@ export class TilingManager {
         this._panelStyle.disable();
         this._workspacePrefs.restore();
         this._workspacePopup.disable();
+        this._lockScreen.disable();
         this._theme.destroy();
     }
 
@@ -959,6 +963,9 @@ export class TilingManager {
                 this._workspacePopup.enable();
             else
                 this._workspacePopup.disable();
+            return;
+        case 'lock-blank-delay':
+            this._lockScreen.enable(cfg.lockBlankDelay);
             return;
         case 'disable-edge-tiling':
             if (cfg.disableEdgeTiling)

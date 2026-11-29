@@ -200,6 +200,11 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
         'The row of dots GNOME shows on screen each time you switch workspaces'));
     page.add(workspaces);
 
+    const lock = group('Lock screen');
+    lock.add(spinRow(settings, 'lock-blank-delay', 'Keep the lock screen on for', 0, 3600, 5,
+        'Seconds before the screen goes black, counted from the last input. 0 keeps GNOME\'s behavior.'));
+    page.add(lock);
+
     return page;
 }
 

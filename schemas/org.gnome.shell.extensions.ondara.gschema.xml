@@ -162,6 +162,12 @@
       <summary>Hide GNOME's workspace-switcher popup</summary>
       <description>The row of dots GNOME shows in the middle of the screen on every workspace switch. The slide animation and top-bar workspace indicator are unaffected.</description>
     </key>
+    <key name="lock-blank-delay" type="i">
+      <range min="0" max="3600"/>
+      <default>60</default>
+      <summary>Seconds the lock screen stays visible before the screen goes black</summary>
+      <description>Counted from when the lock screen appears, and again after any input while locked. 0 keeps GNOME's behavior (black almost immediately).</description>
+    </key>
     <key name="float-rules" type="s">
       <default>''</default>
       <summary>Float rules (JSON array); empty means the shipped defaults</summary>

@@ -40,6 +40,7 @@ export interface Config {
     fixedWorkspaces: boolean;
     workspaceCount: number;
     hideWorkspacePopup: boolean;
+    lockBlankDelay: number;
     floatRules: FloatRule[];
 }
 
@@ -105,6 +106,7 @@ export class SettingsAdapter {
             fixedWorkspaces: s.get_boolean('fixed-workspaces'),
             workspaceCount: s.get_int('workspace-count'),
             hideWorkspacePopup: s.get_boolean('hide-workspace-popup'),
+            lockBlankDelay: s.get_int('lock-blank-delay'),
             floatRules: rulesJson.trim() ? parseRules(rulesJson) : DEFAULT_FLOAT_RULES,
         };
     }

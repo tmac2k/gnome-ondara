@@ -88,6 +88,15 @@ the screen) is hidden, since the top bar already shows where you are. Each of
 these can be turned off in the preferences, and GNOME's original settings come
 back when Ondara is disabled.
 
+## Lock screen
+
+GNOME turns the screen black almost as soon as it locks. Ondara keeps the lock
+screen showing for 60 seconds first, and again for 60 seconds after any key
+press or mouse move while locked. When the session goes idle (with GNOME's
+"automatic screen lock delay" at 0), it locks and shows the lock screen
+instead of fading to black. Change the delay in the preferences (Layout → Lock
+screen); 0 brings back GNOME's behavior.
+
 ## Building
 
 To install from a fresh clone:
@@ -186,6 +195,7 @@ src/
     workspaces.ts     strips per workspace × monitor
     keybindings.ts    our keys, conflicts, workspace keys, edge tiling
     overview.ts       workspace-switch animation and popup patches, overview/lock state
+    lock-screen.ts    keeps the lock screen visible before the screen goes black
     settings.ts       typed GSettings
     compat.ts         feature-detected Mutter API differences
   ui/
