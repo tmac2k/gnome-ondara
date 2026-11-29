@@ -3,12 +3,12 @@
 # user's extensions directory, and turn off other tiling extensions that fight
 # Ondara over windows and Super+arrow keys.
 #
-#   scripts/install.sh                     build, install (or update), disable conflicting extensions
-#   scripts/install.sh --keep-other-tilers don't disable other extensions
-#   scripts/install.sh --yes               answer yes to the Node.js and app install prompts
-#   scripts/install.sh --skip-apps         don't offer to install htop, btop, vim, nvim, Starship, Ghostty
+#   ./install.sh                           build, install (or update), disable conflicting extensions
+#   ./install.sh --keep-other-tilers       don't disable other extensions
+#   ./install.sh --yes                     answer yes to the Node.js and app install prompts
+#   ./install.sh --skip-apps               don't offer to install htop, btop, vim, nvim, Starship, Ghostty
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 
 KEEP_OTHERS=false
 ASSUME_YES=false

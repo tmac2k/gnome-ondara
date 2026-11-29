@@ -102,7 +102,7 @@ screen); 0 brings back GNOME's behavior.
 To install from a fresh clone:
 
 ```sh
-scripts/install.sh
+./install.sh
 ```
 
 This script installs Node.js only if you agree. Node is needed only to compile
@@ -119,7 +119,7 @@ manager where it can. Where Starship isn't packaged it runs Starship's own
 installer into `~/.local/bin`, and where Ghostty isn't packaged it installs the
 Ghostty snap if snap is available. Pass `--skip-apps` to leave them alone.
 
-To update after pulling or changing the code, run `scripts/install.sh` again.
+To update after pulling or changing the code, run `./install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
 Shell keeps extension code in memory, so log out and back in (Wayland) or
 restart the shell with Alt+F2 → `r` (X11) to load the new version.
@@ -132,7 +132,7 @@ npm install
 npm test             # unit tests for the pure layout engine (Vitest)
 npm run typecheck    # tsc against @girs GNOME typings
 npm run build        # compile to build/
-npm run install-ext  # same as scripts/install.sh
+npm run install-ext  # same as ./install.sh
 npm run pack         # zip for extensions.gnome.org, written to dist/
 ```
 
@@ -158,10 +158,10 @@ change your real session. To follow the logs, run `journalctl -f -o cat /usr/bin
 ## Conflicts
 
 Other tiling extensions fight Ondara over windows and Super+arrow keys.
-`scripts/install.sh` disables any it finds enabled and prints how to turn
+`./install.sh` disables any it finds enabled and prints how to turn
 each back on: **Tiling Assistant** (on by default on Ubuntu), PaperWM, Forge,
 Pop Shell, Tiling Shell and gTile. To leave them alone, run
-`scripts/install.sh --keep-other-tilers`. Ondara warns
+`./install.sh --keep-other-tilers`. Ondara warns
 you if one of them is still enabled, and won't start at all while PaperWM is
 enabled.
 
