@@ -157,6 +157,11 @@
       <default>9</default>
       <summary>Number of workspaces when fixed-workspaces is on</summary>
     </key>
+    <key name="hide-workspace-popup" type="b">
+      <default>true</default>
+      <summary>Hide GNOME's workspace-switcher popup</summary>
+      <description>The row of dots GNOME shows in the middle of the screen on every workspace switch. The slide animation and top-bar workspace indicator are unaffected.</description>
+    </key>
     <key name="float-rules" type="s">
       <default>''</default>
       <summary>Float rules (JSON array); empty means the shipped defaults</summary>

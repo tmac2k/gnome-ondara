@@ -4,6 +4,7 @@
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
+import * as WorkspaceSwitcherPopup from 'resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Proto = Record<string, any>;
@@ -76,6 +77,45 @@ export class ShellPatches {
         for (const p of this._patches.reverse())
             p.proto[p.name] = p.original;
         this._patches = [];
+    }
+}
+
+/**
+ * Hide GNOME's workspace-switcher OSD (the row of dots shown on every
+ * workspace switch). GNOME has no setting for it. The popup is still created
+ * and destroyed on GNOME's own timer, so the workspace tracker's
+ * block/unblockUpdates pairing is untouched; it just never becomes visible.
+ */
+export class WorkspacePopupPatch {
+    private _proto: Proto | null = null;
+    private _original: unknown = null;
+
+    enable(): void {
+        if (this._proto)
+            return;
+        const cls = (WorkspaceSwitcherPopup as unknown as Record<string, {prototype: Proto} | undefined>).WorkspaceSwitcherPopup;
+        const proto = cls?.prototype;
+        if (!proto || typeof proto.display !== 'function')
+            return;
+        const original = proto.display;
+        proto.display = function (this: Proto, ...args: unknown[]) {
+            original.apply(this, args);
+            try {
+                this.remove_all_transitions();
+                this.hide();
+            } catch {
+                // ignore
+            }
+        };
+        this._proto = proto;
+        this._original = original;
+    }
+
+    disable(): void {
+        if (this._proto)
+            this._proto.display = this._original;
+        this._proto = null;
+        this._original = null;
     }
 }
 

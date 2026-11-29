@@ -39,6 +39,7 @@ export interface Config {
     numberedWorkspaceKeys: boolean;
     fixedWorkspaces: boolean;
     workspaceCount: number;
+    hideWorkspacePopup: boolean;
     floatRules: FloatRule[];
 }
 
@@ -103,6 +104,7 @@ export class SettingsAdapter {
             numberedWorkspaceKeys: s.get_boolean('numbered-workspace-keys'),
             fixedWorkspaces: s.get_boolean('fixed-workspaces'),
             workspaceCount: s.get_int('workspace-count'),
+            hideWorkspacePopup: s.get_boolean('hide-workspace-popup'),
             floatRules: rulesJson.trim() ? parseRules(rulesJson) : DEFAULT_FLOAT_RULES,
         };
     }

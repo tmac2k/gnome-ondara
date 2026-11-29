@@ -22,7 +22,7 @@ import {WindowPlacer} from './adapters/apply.js';
 import {isAnyMaximized, isClickFocus, releaseCompat, unmaximize} from './adapters/compat.js';
 import {KeybindingManager, type Action} from './adapters/keybindings.js';
 import {openBrowser, openTerminal} from './adapters/launch.js';
-import {ShellPatches, ShellState} from './adapters/overview.js';
+import {ShellPatches, ShellState, WorkspacePopupPatch} from './adapters/overview.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import {classify, guard, isIgnorable, WindowTracker} from './adapters/windows.js';
 import {ThemeService} from './adapters/theme.js';
@@ -80,6 +80,7 @@ export class TilingManager {
     private _placer = new WindowPlacer();
     private _keybindings: KeybindingManager;
     private _patches = new ShellPatches();
+    private _workspacePopup = new WorkspacePopupPatch();
     private _shell = new ShellState();
     private _minimap = new Minimap();
     private _workspaceBar: WorkspaceBar;
@@ -155,6 +156,8 @@ export class TilingManager {
         if (this._settings.config.numberedIndicator)
             this._workspaceBar.enable();
         this._workspacePrefs.sync();
+        if (this._settings.config.hideWorkspacePopup)
+            this._workspacePopup.enable();
 
         if (tiling)
             this._startTiling();
@@ -172,6 +175,7 @@ export class TilingManager {
         this._logo.disable();
         this._panelStyle.disable();
         this._workspacePrefs.restore();
+        this._workspacePopup.disable();
         this._theme.destroy();
     }
 
@@ -949,6 +953,12 @@ export class TilingManager {
         case 'fixed-workspaces':
         case 'workspace-count':
             this._workspacePrefs.sync();
+            return;
+        case 'hide-workspace-popup':
+            if (cfg.hideWorkspacePopup)
+                this._workspacePopup.enable();
+            else
+                this._workspacePopup.disable();
             return;
         case 'disable-edge-tiling':
             if (cfg.disableEdgeTiling)

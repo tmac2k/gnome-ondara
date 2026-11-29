@@ -83,8 +83,10 @@ Activities dots become outlined numbers showing workspaces 1–5, the active
 workspace, and every workspace with windows. Change the "always show" count in
 the preferences. Click a number to switch to it, or click the active one to open
 the overview. Super+1..9 take over from GNOME's "open the Nth dash app"
-shortcuts. Each of these can be turned off in the preferences, and GNOME's
-original settings come back when Ondara is disabled.
+shortcuts. GNOME's workspace-switcher popup (the row of dots in the middle of
+the screen) is hidden, since the top bar already shows where you are. Each of
+these can be turned off in the preferences, and GNOME's original settings come
+back when Ondara is disabled.
 
 ## Building
 
@@ -183,7 +185,7 @@ src/
     windows.ts        window classification and signal tracking
     workspaces.ts     strips per workspace × monitor
     keybindings.ts    our keys, conflicts, workspace keys, edge tiling
-    overview.ts       workspace-switch animation patch, overview/lock state
+    overview.ts       workspace-switch animation and popup patches, overview/lock state
     settings.ts       typed GSettings
     compat.ts         feature-detected Mutter API differences
   ui/

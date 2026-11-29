@@ -196,6 +196,8 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
     const count = spinRow(settings, 'workspace-count', 'Number of workspaces', 1, 12, 1, 'Super+1..9 reach the first nine');
     settings.bind('fixed-workspaces', count, 'sensitive', Gio.SettingsBindFlags.GET);
     workspaces.add(count);
+    workspaces.add(switchRow(settings, 'hide-workspace-popup', 'Hide the workspace switcher popup',
+        'The row of dots GNOME shows on screen each time you switch workspaces'));
     page.add(workspaces);
 
     return page;

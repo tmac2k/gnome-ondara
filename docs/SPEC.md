@@ -14,7 +14,7 @@ GNOME's window management is float-first with half-screen snapping. Tiling users
 2. **Stacked columns ("tucking"):** a column can hold several windows stacked vertically. Windows move into and out of columns with the same keys that move them sideways, like OmniWM and niri's consume/expel.
 3. **Keyboard-first navigation** with the four key groups in §4.
 4. **Feels native to GNOME:** works with the Activities overview, Alt+Tab, dynamic workspaces, multi-monitor, the lock screen, and GNOME Settings, and doesn't break any of them.
-5. **Keep GNOME's workspace switcher:** workspaces stay GNOME's own `Meta.Workspace`s, switched by GNOME's own code (switcher popup, slide animation, overview thumbnails, top-bar workspace dots, touchpad swipes). Ondara only attaches a strip to each workspace and makes **Ctrl+Super+Right/Left** a GNOME workspace-switch key (§5.1).
+5. **Keep GNOME's workspace switcher:** workspaces stay GNOME's own `Meta.Workspace`s, switched by GNOME's own code (switcher popup, which Ondara hides by default, slide animation, overview thumbnails, top-bar workspace dots, touchpad swipes). Ondara only attaches a strip to each workspace and makes **Ctrl+Super+Right/Left** a GNOME workspace-switch key (§5.1).
 6. **Runs on any supported GNOME:** stock GNOME Shell on any distro (Fedora, Ubuntu, Debian, Arch, openSUSE, RHEL-likes), installable from extensions.gnome.org.
 
 ### Non-goals (v1)
