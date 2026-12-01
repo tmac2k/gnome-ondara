@@ -11,6 +11,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 import {allPalettes, DEFAULT_THEME, type Palette} from './core/menu/palette.js';
 import {addBackground, backgroundLabel, backgroundsDir, chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './adapters/backgrounds.js';
 import {DOCK_CHOICES, DockService, dockTransparencyLabel} from './adapters/dock.js';
+import {loadImportedThemes} from './adapters/imported-themes.js';
 import {DEFAULT_FLOAT_RULES, parseRules, type FloatRule} from './core/rules.js';
 
 const KEYBINDINGS: [string, string][] = [
@@ -213,6 +214,7 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
 
     // Kadomo themes: the same list as the Super menu's Appearance › Themes.
     const themes = group('Themes', 'Styles the Super menu, focus border, workspace numbers, and supported apps.');
+    loadImportedThemes();
     const palettes = allPalettes();
     const themeRow = new Adw.ComboRow({
         title: 'Theme',

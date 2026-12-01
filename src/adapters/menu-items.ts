@@ -17,7 +17,7 @@ import {backgroundLabel} from './backgrounds.js';
 import {DOCK_CHOICES, DOCK_EXTENSION_UUIDS, dockTransparencyLabel, type DockService, type DockTransparency} from './dock.js';
 import type {Action} from './keybindings.js';
 import type {SettingsAdapter, WindowMode} from './settings.js';
-import type {ThemeService} from './theme.js';
+import type {OmarchyKind, ThemeService} from './theme.js';
 
 export interface MenuContext {
     settings: SettingsAdapter;
@@ -126,6 +126,99 @@ function appearance(ctx: MenuContext): MenuItem[] {
         run: () => ctx.theme.toggleDarkMode(),
     });
     items.push(...dockItems(ctx));
+    items.push(...importItems(ctx), ...uninstallItems(ctx));
+    return items;
+}
+
+/** Appearance › Import Omarchy Themes: everything at once, or one theme at a time. */
+function importItems(ctx: MenuContext): MenuItem[] {
+    const t = ctx.theme;
+    const catalog = t.catalog;
+    if (!catalog)
+        t.ensureCatalog();
+    const installed = new Set(t.imported.map(p => p.id));
+    const busy = t.busy;
+    const items: MenuItem[] = [
+        category(Categories.importThemes, 'Import Omarchy Themes', 'folder-download-symbolic', 5, Categories.appearance,
+            ['omarchy', 'import', 'download', 'install', 'themes', 'community']),
+        category(Categories.importOfficial, 'Official Themes', 'starred-symbolic', 3, Categories.importThemes,
+            ['omarchy', 'official']),
+        category(Categories.importCommunity, 'Community Themes', 'system-users-symbolic', 4, Categories.importThemes,
+            ['omarchy', 'community', 'extra']),
+    ];
+    if (busy)
+        items[0].hint = 'Working…';
+    const official = catalog?.official ?? [];
+    const community = catalog?.community ?? [];
+    const row = (id: string, title: string, subtitle: string, order: number, icon: string, run: () => void,
+        extra: Partial<MenuItem> = {}): MenuItem =>
+        ({id, title, subtitle, kind: 'action', parent: Categories.importThemes, order, icon, run,
+            keywords: ['omarchy', 'import', 'themes'], ...extra});
+    if (official.length > 0) {
+        items.push(row('import:all-official', 'Import All Official Themes',
+            `${official.length} themes from Omarchy itself, with their wallpapers`, 0, 'folder-download-symbolic',
+            () => t.importThemes('official', ['--all'], 'every official Omarchy theme'),
+            {confirm: `Download all ${official.length} official Omarchy themes?`}));
+    }
+    if (community.length > 0) {
+        items.push(row('import:all-community', 'Import All Community Themes',
+            `${community.length} themes from the Omarchy manual's list; this can take a few minutes`, 1, 'folder-download-symbolic',
+            () => t.importThemes('community', ['--all'], 'every community Omarchy theme'),
+            {confirm: `Download all ${community.length} community Omarchy themes?`}));
+    }
+    items.push(row('import:refresh', catalog ? 'Refresh Theme List' : 'Download Theme List',
+        catalog ? 'Check Omarchy for new themes' : 'Fetch the list of Omarchy themes', 2, 'view-refresh-symbolic',
+        () => t.refreshCatalog(), {keepOpen: true}));
+    const entry = (e: {id: string; name: string}, parent: string, kind: OmarchyKind, key: string, i: number): MenuItem => ({
+        id: `import:${e.id}`,
+        title: e.name,
+        subtitle: installed.has(e.id) ? 'Installed · Enter to update it' : (kind === 'official' ? 'Official Omarchy theme' : 'Community Omarchy theme'),
+        kind: 'action',
+        parent,
+        order: i,
+        icon: installed.has(e.id) ? 'object-select-symbolic' : 'folder-download-symbolic',
+        keywords: ['omarchy', 'import', kind],
+        current: installed.has(e.id),
+        run: () => t.importThemes(kind, [key], e.name),
+    });
+    official.forEach((e, i) => e.slug && items.push(entry(e, Categories.importOfficial, 'official', e.slug, i)));
+    community.forEach((e, i) => e.url && items.push(entry(e, Categories.importCommunity, 'community', e.url, i)));
+    return items;
+}
+
+/** Appearance › Uninstall Themes: imported themes, one at a time or all together. */
+function uninstallItems(ctx: MenuContext): MenuItem[] {
+    const imported = ctx.theme.imported;
+    if (imported.length === 0)
+        return [];
+    const items: MenuItem[] = [
+        category(Categories.uninstallThemes, 'Uninstall Themes', 'user-trash-symbolic', 6, Categories.appearance,
+            ['uninstall', 'remove', 'delete', 'omarchy', 'themes']),
+        {
+            id: 'uninstall:all',
+            title: 'Uninstall All Themes',
+            subtitle: `Remove all ${imported.length} imported themes and their wallpapers`,
+            kind: 'action',
+            parent: Categories.uninstallThemes,
+            order: 0,
+            icon: 'user-trash-symbolic',
+            keywords: ['uninstall', 'remove', 'delete', 'all'],
+            confirm: `Uninstall all ${imported.length} imported themes?`,
+            run: () => ctx.theme.uninstallThemes('--all', 'all imported themes'),
+        },
+    ];
+    imported.forEach((p, i) => items.push({
+        id: `uninstall:${p.id}`,
+        title: p.name,
+        subtitle: 'Remove this theme and its wallpapers',
+        kind: 'action',
+        parent: Categories.uninstallThemes,
+        order: i + 1,
+        swatch: p.border.length > 1 ? p.border : [p.colors.accent, p.colors.background],
+        keywords: ['uninstall', 'remove', 'delete', p.id],
+        confirm: `Uninstall ${p.name}?`,
+        run: () => ctx.theme.uninstallThemes([p.id], p.name),
+    }));
     return items;
 }
 

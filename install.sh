@@ -6,7 +6,7 @@
 #   ./install.sh                           build, install (or update), disable conflicting extensions
 #   ./install.sh --keep-other-tilers       don't disable other extensions
 #   ./install.sh --yes                     answer yes to the Node.js and app install prompts
-#   ./install.sh --skip-apps               don't offer to install htop, btop, vim, nvim, Starship, Ghostty
+#   ./install.sh --skip-apps               don't install Ghostty or the Nerd Font, or offer htop, btop, vim, nvim, Starship
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -94,9 +94,10 @@ else
 fi
 
 # ---- Terminal apps Ondara themes ----
-# Install whichever of these are missing. Distro packages come first; Starship
-# and Ghostty aren't packaged everywhere, so they fall back to Starship's own
-# installer (into ~/.local/bin) and the Ghostty snap.
+# Ghostty is what Super+Enter opens, so it is always installed when missing.
+# The rest are offered. Distro packages come first; Starship and Ghostty
+# aren't packaged everywhere, so they fall back to Starship's own installer
+# (into ~/.local/bin) and the Ghostty snap.
 
 # command:package for each package manager. vim is vim-enhanced on Fedora.
 apps_for() {
@@ -150,41 +151,97 @@ if ! $SKIP_APPS; then
         if pkg_available "$pkg"; then packages+=("$pkg"); else fallback+=("$app"); fi
     done
 
-    if [ ${#missing[@]} -gt 0 ]; then
+    # Ghostty first, without asking: Ondara's Super+Enter needs it.
+    install_now=false
+    if [[ " ${missing[*]} " == *" ghostty "* ]]; then
+        echo "Installing Ghostty, the terminal Super+Enter opens..."
+        install_now=true
+        optional=()
+        for app in "${missing[@]}"; do [ "$app" = ghostty ] || optional+=("$app"); done
+        if [ ${#optional[@]} -gt 0 ]; then
+            echo "Ondara also themes these apps, which aren't installed: ${optional[*]}"
+            if ! confirm "Install them too?"; then
+                echo "Skipping them. Install them yourself, or run this script again with --yes."
+                kept=()
+                for pkg in "${packages[@]}"; do [ "$pkg" != ghostty ] || kept+=("$pkg"); done
+                packages=("${kept[@]}")
+                kept=()
+                for app in "${fallback[@]}"; do [ "$app" != ghostty ] || kept+=("$app"); done
+                fallback=("${kept[@]}")
+            fi
+        fi
+    elif [ ${#missing[@]} -gt 0 ]; then
         echo "Ondara themes these apps, which aren't installed: ${missing[*]}"
         if confirm "Install them now?"; then
-            if [ ${#packages[@]} -gt 0 ]; then
-                pkg_install "${packages[@]}" ||
-                    echo "Warning: could not install ${packages[*]}" >&2
-            fi
-            for app in "${fallback[@]}"; do
-                case "$app" in
-                    starship)
-                        if command -v curl >/dev/null; then
-                            mkdir -p "$HOME/.local/bin"
-                            curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin" ||
-                                echo "Warning: could not install Starship" >&2
-                        else
-                            echo "Warning: install curl to get Starship, or see https://starship.rs" >&2
-                        fi ;;
-                    ghostty)
-                        if command -v snap >/dev/null; then
-                            sudo snap install ghostty --classic ||
-                                echo "Warning: could not install Ghostty" >&2
-                        else
-                            echo "Warning: Ghostty isn't packaged for this system; see https://ghostty.org/docs/install/binary" >&2
-                        fi ;;
-                    *) echo "Warning: no package for $app; install it yourself" >&2 ;;
-                esac
-            done
+            install_now=true
         else
             echo "Skipping them. Install them yourself, or run this script again with --yes."
         fi
     fi
+
+    if $install_now; then
+        if [ ${#packages[@]} -gt 0 ]; then
+            pkg_install "${packages[@]}" ||
+                echo "Warning: could not install ${packages[*]}" >&2
+        fi
+        for app in "${fallback[@]}"; do
+            case "$app" in
+                starship)
+                    if command -v curl >/dev/null; then
+                        mkdir -p "$HOME/.local/bin"
+                        curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin" ||
+                            echo "Warning: could not install Starship" >&2
+                    else
+                        echo "Warning: install curl to get Starship, or see https://starship.rs" >&2
+                    fi ;;
+                ghostty)
+                    if command -v snap >/dev/null; then
+                        sudo snap install ghostty --classic ||
+                            echo "Warning: could not install Ghostty" >&2
+                    else
+                        echo "Warning: Ghostty isn't packaged for this system; see https://ghostty.org/docs/install/binary" >&2
+                    fi ;;
+                *) echo "Warning: no package for $app; install it yourself" >&2 ;;
+            esac
+        done
+    fi
+    command -v ghostty >/dev/null || [ -x /snap/bin/ghostty ] ||
+        echo "Warning: Ghostty is still missing, so Super+Enter won't open a terminal. See https://ghostty.org/docs/install/binary" >&2
+fi
+
+# ---- JetBrainsMono Nerd Font ----
+# Ghostty's font (12pt, set in its config below) and the icons in Starship's
+# prompt. Goes in ~/.local/share/fonts; skipped when it's already installed.
+NERDFONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz
+NERDFONT_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
+NERDFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-jetbrainsmono-nerd"
+if ! $SKIP_APPS && ! fc-list 2>/dev/null | grep -q 'JetBrainsMono Nerd Font'; then
+    echo "Installing JetBrainsMono Nerd Font..."
+    if python3 - "$NERDFONT_URL" "$NERDFONT_SHA256" "$NERDFONT_DIR" <<'PY'
+import hashlib, io, os, sys, tarfile, urllib.request
+url, sha, dest = sys.argv[1:]
+data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "ondara-install"}), timeout=120).read()
+if hashlib.sha256(data).hexdigest() != sha:
+    sys.exit("JetBrainsMono Nerd Font: checksum mismatch")
+os.makedirs(dest, exist_ok=True)
+with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as archive:
+    for member in archive.getmembers():
+        name = os.path.basename(member.name)
+        if member.isfile() and name.endswith((".ttf", ".txt", ".md")) and not name.startswith("."):
+            with open(os.path.join(dest, name), "wb") as out:
+                out.write(archive.extractfile(member).read())
+PY
+    then
+        fc-cache -f "$NERDFONT_DIR" >/dev/null 2>&1 || true
+        echo "Installed JetBrainsMono Nerd Font to $NERDFONT_DIR"
+    else
+        echo "Warning: could not install JetBrainsMono Nerd Font; Ghostty keeps its built-in JetBrains Mono" >&2
+    fi
 fi
 
 # ---- App defaults ----
-# Give Ghostty Ondara's transparency unless its config sets its own, give GNOME
+# Give Ghostty the Nerd Font at 12pt, a 20px background blur and Ondara's
+# transparency, each unless its config sets its own, give GNOME
 # Terminal Ghostty's font and transparency, give btop a transparent background,
 # and point Starship's prompt colors at the Ondara theme from ~/.bashrc.
 python3 app-themes/apply.py --defaults ||

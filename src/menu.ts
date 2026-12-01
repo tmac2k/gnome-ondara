@@ -26,6 +26,7 @@ export class MenuController {
     private _dock: DockService | null = null;
     private _usage: UsageData;
     private _signals: [{disconnect(id: number): void}, number][] = [];
+    private _unwatchThemes: (() => void) | null = null;
 
     constructor(settings: SettingsAdapter, theme: ThemeService, info: MenuHostInfo) {
         this._settings = settings;
@@ -65,6 +66,8 @@ export class MenuController {
         this._connect(appSys, 'app-state-changed', stale);
         this._connect(global.workspace_manager, 'notify::n-workspaces', stale);
         this._dock.onChanged(stale);
+        // Themes imported or uninstalled, or the Omarchy theme list arrived.
+        this._unwatchThemes = this._theme.onThemesChanged(stale);
     }
 
     /** A setting changed: keybindings, workspace keys, and theme all show in the menu. */
@@ -80,6 +83,8 @@ export class MenuController {
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._signals = [];
+        this._unwatchThemes?.();
+        this._unwatchThemes = null;
         this._menu?.destroy();
         this._menu = null;
         this._dock?.destroy();

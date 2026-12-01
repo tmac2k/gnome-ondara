@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from zipfile import ZipFile
+import zlib
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
@@ -266,20 +267,54 @@ def code_settings(text, label):
 def vscode(theme):
     settings = CONFIG / "Code/User/settings.json"
     label = (theme / "label").read_text()
-    package = ROOT / "ondara-themes.vsix"
+    # An imported theme brings its own one-theme extension; the bundled ones share one.
+    package = theme / "ondara-imported-theme.vsix"
+    if not package.exists():
+        package = ROOT / "ondara-themes.vsix"
     with ZipFile(package) as archive:
-        version = json.loads(archive.read("extension/package.json"))["version"]
-    if "ondara.ondara-themes@" + version not in output(["code", "--list-extensions", "--show-versions"]).splitlines():
+        manifest = json.loads(archive.read("extension/package.json"))
+    if f"ondara.{manifest['name']}@{manifest['version']}" not in output(["code", "--list-extensions", "--show-versions"]).splitlines():
         subprocess.run(["code", "--install-extension", str(package)], check=True, timeout=60)
     # The CLI can take a few seconds. Keep any settings edits made in the meantime.
     write(settings, code_settings(read(settings), label))
+
+
+def render_imported(palette):
+    """An imported (Omarchy) theme's app files, rendered from the palette the extension sends."""
+    sys.path.insert(0, str(ROOT))
+    from render import render_theme, write_vsix
+    if not re.match(r"^omarchy-[a-z0-9][a-z0-9-]{0,80}$", palette.get("id", "")):
+        sys.exit("Unknown Ondara theme")
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara"
+    folder = state / "imported-app-theme" / palette["id"]
+    shutil.rmtree(folder, ignore_errors=True)
+    label = palette["name"] if palette["name"].startswith("Omarchy") else "Omarchy " + palette["name"]
+    theme = render_theme(palette, folder, label)
+    # The version follows the colors, so Code reinstalls only when they change.
+    version = f"1.0.{zlib.crc32(json.dumps([label, theme], sort_keys=True).encode())}"
+    write_vsix(folder / "ondara-imported-theme.vsix", "ondara-imported-theme", "Ondara Imported Theme", version,
+               [(palette["id"], label, palette["mode"], theme)])
+    return folder
+
+
+def ghostty_defaults():
+    # The Nerd Font at 12pt with a blurred, translucent background, unless the config says otherwise.
+    config = ghostty_config()
+    text = read(config)
+    for key, value in (("font-family", '"JetBrainsMono Nerd Font"'), ("font-size", "12"), ("background-blur", "20")):
+        if key == "font-family" and shutil.which("fc-list") and not output(["fc-list", "JetBrainsMono Nerd Font", "family"]):
+            continue
+        if not re.search(r"^[ \t]*" + re.escape(key) + r"[ \t]*=", text, re.M):
+            set_line(config, key, value)
+            text = read(config)
+    ghostty_opacity()
 
 
 def main():
     # The installer runs `apply.py --defaults` to set up app defaults before any theme is picked.
     if sys.argv[1:] == ["--defaults"]:
         if shutil.which("ghostty"):
-            ghostty_opacity()
+            ghostty_defaults()
         if shutil.which("btop"):
             btop_transparent()
         if shutil.which("starship"):
@@ -287,9 +322,11 @@ def main():
         if shutil.which("gnome-terminal"):
             gnome_terminal_defaults()
         return
-    theme = ROOT / sys.argv[1]
-    if theme.parent != ROOT or not (theme / "label").is_file():
-        sys.exit("Unknown Ondara theme")
+    palette = json.load(sys.stdin) if sys.argv[1:] == ["--palette"] else None
+    if palette is None:
+        theme = ROOT / sys.argv[1]
+        if theme.parent != ROOT or not (theme / "label").is_file():
+            sys.exit("Unknown Ondara theme")
     apps = {"ghostty": ghostty, "ptyxis": ptyxis, "gnome-terminal": gnome_terminal, "htop": htop,
             "btop": btop, "starship": starship, "vim": lambda t: editor(t, False), "nvim": lambda t: editor(t, True), "code": vscode}
     # A previous helper can still be finishing when GNOME reloads Ondara.
@@ -297,6 +334,8 @@ def main():
     state.mkdir(parents=True, exist_ok=True)
     with (state / "app-theme.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if palette is not None:
+            theme = render_imported(palette)
         apply_installed(apps, theme)
 
 

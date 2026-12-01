@@ -63,8 +63,8 @@ no background of its own, so the terminal's transparency shows through;
 the installer sets this too, before you pick a theme.
 
 GNOME Terminal's default profile also gets Ghostty's font face, font size and
-transparency (JetBrains Mono 12 at 75% opacity unless your Ghostty config says
-otherwise). Ondara sets each of these only while it is unset or still holds the
+transparency (JetBrainsMono Nerd Font 12 at 75% opacity unless your Ghostty
+config says otherwise). Ondara sets each of these only while it is unset or still holds the
 value Ondara last wrote, so changes you make in GNOME Terminal's preferences stay.
 
 Picking a theme also sets GNOME's accent color, light or dark style, and
@@ -77,6 +77,29 @@ installer copies the bundled ones from `backgrounds/` there, leaving any files
 you already have in place.
 Use **Add Backgrounds…** in the menu to open that folder, or **Add Image…** in
 Preferences to copy images into it.
+
+### Omarchy themes
+
+**Appearance › Import Omarchy Themes** in the Super menu brings in
+[Omarchy](https://omarchy.org)'s themes: the official ones from Omarchy itself
+(with their wallpapers) and the community themes listed in the Omarchy
+manual's Extra Themes page. Import them all at once, or pick one under
+**Official Themes** or **Community Themes**. **Refresh Theme List** checks for
+new ones. Imported themes show up under Appearance › Themes like the bundled
+ones. Each one's name starts with "Omarchy" (Omarchy Tokyo Night), and a
+community theme that has the same name as an official one gets "(Community)"
+after it, so nothing clashes.
+
+Only a theme's colors (`colors.toml`, or `alacritty.toml` for older themes) and
+its wallpapers are kept. Nothing from a theme's repository runs. The colors go
+in `~/.local/share/ondara/themes/<id>/theme.json` and the wallpapers in
+`~/.local/share/ondara/backgrounds/<id>/`. VS Code gets an extra
+"Ondara Imported Theme" extension holding the imported theme you picked.
+
+**Appearance › Uninstall Themes** removes one imported theme, or all of them
+with **Uninstall All Themes**, along with their wallpapers. If the theme you're
+using is removed, Ondara switches back to its default theme. The themes bundled
+with Ondara can't be uninstalled.
 
 ## Numbered workspaces
 
@@ -115,11 +138,18 @@ Node.js 18+ is missing, it offers to install it with your package manager (apt,
 dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
 yourself first.
 
-It also offers to install the terminal apps Ondara themes when they're
-missing: htop, btop, vim, Neovim, Starship and Ghostty. It uses your package
-manager where it can. Where Starship isn't packaged it runs Starship's own
-installer into `~/.local/bin`, and where Ghostty isn't packaged it installs the
-Ghostty snap if snap is available. Pass `--skip-apps` to leave them alone.
+It always installs Ghostty when it's missing, since Super+Enter opens it, and
+offers to install the other terminal apps Ondara themes: htop, btop, vim,
+Neovim and Starship. It uses your package manager where it can. Where Starship
+isn't packaged it runs Starship's own installer into `~/.local/bin`, and where
+Ghostty isn't packaged it installs the Ghostty snap if snap is available.
+
+It also installs JetBrainsMono Nerd Font 3.5.1 into
+`~/.local/share/fonts/ondara-jetbrainsmono-nerd/` unless it's already installed,
+after checking the download's SHA-256. Ghostty gets the Nerd Font at 12pt, a
+20px background blur and 75% opacity. Each of these is set only when your
+Ghostty config doesn't already set it, and GNOME Terminal follows Ghostty's
+font. Pass `--skip-apps` to skip the apps and the font.
 
 To update after pulling or changing the code, run `./install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
@@ -196,6 +226,7 @@ src/
     windows.ts        window classification and signal tracking
     workspaces.ts     strips per workspace × monitor
     keybindings.ts    our keys, conflicts, workspace keys, edge tiling
+    imported-themes.ts  Omarchy themes on disk and the cached list of importable ones
     overview.ts       workspace-switch animation and popup patches, overview/lock state
     lock-screen.ts    keeps the lock screen visible before the screen goes black
     settings.ts       typed GSettings

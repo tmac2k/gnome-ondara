@@ -3,7 +3,7 @@ import {closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, write
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterAll, beforeAll, expect, it} from 'vitest';
-import {allPalettes, paletteById} from '../src/core/menu/palette.js';
+import {allPalettes, bundledPalettes, paletteById, setImportedThemes} from '../src/core/menu/palette.js';
 
 const root = mkdtempSync(join(tmpdir(), 'ondara-themes-'));
 const config = join(root, 'config');
@@ -15,7 +15,7 @@ beforeAll(() => {
     mkdirSync(bin);
     execFileSync('python3', ['-c', 'import os, sys; os.symlink(sys.executable, sys.argv[1])', python], {stdio: 'inherit'});
     const palettes = join(root, 'palettes.json');
-    writeFileSync(palettes, JSON.stringify(allPalettes()));
+    writeFileSync(palettes, JSON.stringify(bundledPalettes()));
     const fd = openSync(palettes, 'r');
     try {
         execFileSync(python, ['scripts/build-app-themes.py', bundle], {stdio: [fd, 'inherit', 'inherit']});
@@ -83,4 +83,48 @@ it('gives btop a transparent background when the installer sets app defaults', (
         env: {HOME: home, PATH: bin, XDG_CONFIG_HOME: join(home, 'config')},
     });
     expect(readFileSync(btop, 'utf8')).toBe('theme_background = False\nupdate_ms = 900\n');
+});
+
+it('gives Ghostty the Nerd Font at 12pt with blur, keeping what the config already sets', () => {
+    const home = mkdtempSync(join(root, 'ghostty-'));
+    const ghostty = join(home, 'config/ghostty/config');
+    mkdirSync(join(home, 'config/ghostty'), {recursive: true});
+    writeFileSync(ghostty, 'font-size = 14\n');
+    for (let i = 0; i < 2; i++) {
+        execFileSync(python, [join(bundle, 'apply.py'), '--defaults'], {
+            stdio: 'inherit',
+            env: {HOME: home, PATH: bin, XDG_CONFIG_HOME: join(home, 'config')},
+        });
+    }
+    expect(readFileSync(ghostty, 'utf8')).toBe(
+        'font-size = 14\nfont-family = "JetBrainsMono Nerd Font"\nbackground-blur = 20\nbackground-opacity = 0.75\n');
+});
+
+it('renders and applies an imported Omarchy theme from the palette it is sent', () => {
+    setImportedThemes([{id: 'omarchy-test-night', name: 'Omarchy Test Night',
+        values: {mode: 'dark', background: '#101010', foreground: '#e0e0e0', accent: '#ff8800'}}]);
+    const p = paletteById('omarchy-test-night')!;
+    expect(allPalettes().map(x => x.id)).toContain('omarchy-test-night');
+    const home = mkdtempSync(join(root, 'imported-'));
+    const conf = join(home, 'config');
+    mkdirSync(join(conf, 'Code/User'), {recursive: true});
+    execFileSync(python, [join(bundle, 'apply.py'), '--palette'], {
+        input: JSON.stringify(p),
+        stdio: ['pipe', 'inherit', 'inherit'],
+        env: {HOME: home, PATH: bin, XDG_CONFIG_HOME: conf, XDG_STATE_HOME: join(home, 'state'), XDG_RUNTIME_DIR: home, TMPDIR: home},
+    });
+    expect(readFileSync(join(conf, 'ghostty/themes/Ondara'), 'utf8')).toContain('background = #101010');
+    expect(readFileSync(join(conf, 'Code/User/settings.json'), 'utf8')).toContain('"workbench.colorTheme": "Omarchy Test Night"');
+    expect(readFileSync(join(home, 'installed'), 'utf8')).toContain('ondara-imported-theme.vsix');
+    setImportedThemes([]);
+    expect(paletteById('omarchy-test-night')).toBeNull();
+});
+
+it('rejects a palette whose id is not an imported theme', () => {
+    const home = mkdtempSync(join(root, 'bad-'));
+    expect(() => execFileSync(python, [join(bundle, 'apply.py'), '--palette'], {
+        input: JSON.stringify({...paletteById('tmac2k')!, id: '../../etc'}),
+        stdio: ['pipe', 'ignore', 'ignore'],
+        env: {HOME: home, PATH: bin, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')},
+    })).toThrow();
 });

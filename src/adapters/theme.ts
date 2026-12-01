@@ -7,9 +7,54 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {DEFAULT_THEME, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
+import {DEFAULT_THEME, importedPalettes, isImported, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
 import {chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './backgrounds.js';
+import {loadImportedThemes, readCatalog} from './imported-themes.js';
 import type {SettingsAdapter} from './settings.js';
+
+export type OmarchyKind = 'official' | 'community';
+
+/** The app-themes folder installed next to the extension's code. */
+function helperPath(name: string): string {
+    const root = Gio.File.new_for_uri(import.meta.url).get_parent()!.get_parent()!;
+    return root.resolve_relative_path(`app-themes/${name}`).get_path()!;
+}
+
+/** Run a helper; resolves with its stdout, rejects with its stderr. */
+function runHelper(argv: string[], stdin: string | null = null): Promise<string> {
+    return new Promise((resolve, reject) => {
+        let flags = Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE;
+        if (stdin !== null)
+            flags |= Gio.SubprocessFlags.STDIN_PIPE;
+        let proc: Gio.Subprocess;
+        try {
+            proc = Gio.Subprocess.new(argv, flags);
+        } catch (e) {
+            reject(e);
+            return;
+        }
+        proc.communicate_utf8_async(stdin, null, (_proc, result) => {
+            try {
+                const [, stdout, stderr] = proc.communicate_utf8_finish(result);
+                if (proc.get_successful())
+                    resolve(stdout ?? '');
+                else
+                    reject(new Error(stderr?.trim().split('\n').pop() || `${argv[1]} failed`));
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
+}
+
+/** The JSON summary on a helper's last stdout line. */
+function summary(stdout: string): {imported?: string[]; failed?: {name: string; error: string}[]; removed?: string[]} {
+    try {
+        return JSON.parse(stdout.trim().split('\n').pop() ?? '{}');
+    } catch {
+        return {};
+    }
+}
 
 function schema(id: string): Gio.Settings | null {
     const s = Gio.SettingsSchemaSource.get_default()?.lookup(id, true);
@@ -24,9 +69,16 @@ export class ThemeService {
     private _pendingApps: Palette | null = null;
     private _destroyed = false;
     private _appliedBackground = '';
+    /** Import, uninstall and catalog work runs one job at a time. */
+    private _jobs: Promise<void> = Promise.resolve();
+    private _busy: string | null = null;
+    private _refreshingCatalog = false;
+    private _catalogTried = false;
+    private _themesChanged: (() => void)[] = [];
 
     constructor(settings: SettingsAdapter) {
         this._settings = settings;
+        loadImportedThemes();
         // Only a change to the current theme's pick should repaint the desktop.
         this._appliedBackground = `${this.current.id}:${this.background ?? ''}`;
     }
@@ -74,27 +126,18 @@ export class ThemeService {
     private async _applyApps(): Promise<void> {
         this._applyingApps = true;
         try {
-            const root = Gio.File.new_for_uri(import.meta.url).get_parent()!.get_parent()!;
-            const helper = root.resolve_relative_path('app-themes/apply.py').get_path()!;
+            const helper = helperPath('apply.py');
             // Only one writer at a time. If the user scrolls through several choices,
             // apply the newest committed selection when the current process finishes.
             while (this._pendingApps && !this._destroyed) {
                 const p = this._pendingApps;
                 this._pendingApps = null;
                 try {
-                    const proc = Gio.Subprocess.new(['python3', helper, p.id],
-                        Gio.SubprocessFlags.STDERR_PIPE | Gio.SubprocessFlags.STDOUT_SILENCE);
-                    const stderr = await new Promise<string | null>((resolve, reject) => {
-                        proc.communicate_utf8_async(null, null, (_proc, result) => {
-                            try {
-                                resolve(proc.communicate_utf8_finish(result)[2]);
-                            } catch (e) {
-                                reject(e);
-                            }
-                        });
-                    });
-                    if (!proc.get_successful())
-                        throw new Error(stderr?.trim() || 'Application theme helper failed');
+                    // Imported themes aren't prerendered: the helper renders the palette it's given.
+                    if (isImported(p.id))
+                        await runHelper(['python3', helper, '--palette'], JSON.stringify(p));
+                    else
+                        await runHelper(['python3', helper, p.id]);
                 } catch (e) {
                     logError(e as Error, '[Ondara] applying app themes');
                     if (!this._destroyed && this.chosen?.id === p.id)
@@ -104,6 +147,135 @@ export class ThemeService {
         } finally {
             this._applyingApps = false;
         }
+    }
+
+    // ------------------------------------------------------------ Omarchy themes
+
+    /** Called after themes are imported or uninstalled, and when the catalog arrives. */
+    onThemesChanged(cb: () => void): () => void {
+        this._themesChanged.push(cb);
+        return () => {
+            this._themesChanged = this._themesChanged.filter(c => c !== cb);
+        };
+    }
+
+    /** What an import or uninstall is doing right now, or null. */
+    get busy(): string | null {
+        return this._busy;
+    }
+
+    get catalog() {
+        return readCatalog();
+    }
+
+    /** Imported themes, in name order. */
+    get imported(): Palette[] {
+        return importedPalettes();
+    }
+
+    /** Fetch the theme list once per session if it was never downloaded. */
+    ensureCatalog(): void {
+        if (this._catalogTried)
+            return;
+        this._catalogTried = true;
+        this.refreshCatalog(true);
+    }
+
+    /** Fetch the list of themes that can be imported (in the background). */
+    refreshCatalog(quiet = false): void {
+        if (this._refreshingCatalog)
+            return;
+        this._refreshingCatalog = true;
+        this._queue(null, async () => {
+            try {
+                await runHelper(['python3', helperPath('omarchy.py'), 'catalog']);
+                const errors = readCatalog()?.errors ?? [];
+                if (errors.length > 0)
+                    Main.notify('Ondara', `Couldn't refresh every Omarchy theme list: ${errors.join('; ')}`);
+                else if (!quiet)
+                    Main.notify('Ondara', 'Omarchy theme list updated');
+            } catch (e) {
+                logError(e as Error, '[Ondara] Omarchy catalog');
+                Main.notify('Ondara', `Couldn't download the Omarchy theme list. ${(e as Error).message}`);
+            } finally {
+                this._refreshingCatalog = false;
+            }
+        });
+    }
+
+    /** Import official themes by folder name, or community themes by repository URL ('--all' for every one). */
+    importThemes(kind: OmarchyKind, which: string[], label: string): void {
+        this._queue(`Importing ${label}…`, async () => {
+            Main.notify('Ondara', `Importing ${label}…`);
+            try {
+                const out = summary(await runHelper(['python3', helperPath('omarchy.py'), 'import', kind, ...which]));
+                const ok = out.imported?.length ?? 0;
+                const failed = out.failed ?? [];
+                let text = ok === 1 ? 'Imported 1 Omarchy theme.' : `Imported ${ok} Omarchy themes.`;
+                if (failed.length > 0)
+                    text += ` ${failed.length} failed: ${failed.slice(0, 3).map(f => `${f.name} (${f.error})`).join(', ')}${failed.length > 3 ? ', …' : ''}`;
+                if (ok > 0)
+                    text += ' Find them under Appearance › Themes.';
+                Main.notify('Ondara', text);
+            } catch (e) {
+                logError(e as Error, '[Ondara] Omarchy import');
+                Main.notify('Ondara', `Couldn't import ${label}. ${(e as Error).message}`);
+            }
+        });
+    }
+
+    /** Remove imported themes and their wallpapers ('--all' for every imported theme). */
+    uninstallThemes(ids: string[] | '--all', label: string): void {
+        this._queue(`Uninstalling ${label}…`, async () => {
+            try {
+                const args = ids === '--all' ? ['--all'] : ids;
+                const out = summary(await runHelper(['python3', helperPath('omarchy.py'), 'uninstall', ...args]));
+                const removed = out.removed ?? [];
+                this._forget(removed);
+                Main.notify('Ondara', removed.length === 1 ? `Uninstalled ${label}.` : `Uninstalled ${removed.length} themes.`);
+            } catch (e) {
+                logError(e as Error, '[Ondara] uninstall themes');
+                Main.notify('Ondara', `Couldn't uninstall ${label}. ${(e as Error).message}`);
+            }
+        });
+    }
+
+    /** Settings that name removed themes: switch away from one in use, drop its wallpaper pick. */
+    private _forget(removed: string[]): void {
+        if (removed.length === 0)
+            return;
+        const gs = this._settings.gsettings;
+        const map = gs.get_value('theme-backgrounds').deepUnpack() as Record<string, string>;
+        let changed = false;
+        for (const id of removed) {
+            if (id in map) {
+                delete map[id];
+                changed = true;
+            }
+        }
+        if (changed)
+            gs.set_value('theme-backgrounds', new GLib.Variant('a{ss}', map));
+        if (removed.includes(gs.get_string('theme')))
+            gs.set_string('theme', DEFAULT_THEME);
+    }
+
+    private _queue(busy: string | null, job: () => Promise<void>): void {
+        this._jobs = this._jobs.then(async () => {
+            if (this._destroyed)
+                return;
+            if (busy)
+                this._busy = busy;
+            try {
+                await job();
+            } finally {
+                this._busy = null;
+                if (!this._destroyed) {
+                    loadImportedThemes();
+                    for (const cb of this._themesChanged)
+                        cb();
+                }
+            }
+        }).catch(e => logError(e as Error, '[Ondara] theme job'));
     }
 
     /** A committed selection also styles GNOME. */
@@ -174,6 +346,7 @@ export class ThemeService {
 
     destroy(): void {
         this._destroyed = true;
+        this._themesChanged = [];
         this._pendingApps = null;
         this._interface = null;
         this._background = null;

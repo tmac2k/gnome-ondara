@@ -185,15 +185,36 @@ export function fillPalette(raw: RawTheme): Palette {
     };
 }
 
-const PALETTES = new Map(KADOMO_THEMES.map(t => [t.id, fillPalette(t)]));
+const BUNDLED = new Map(KADOMO_THEMES.map(t => [t.id, fillPalette(t)]));
+/** Themes imported at runtime (Omarchy's), by id. Never shadow a bundled theme. */
+let IMPORTED = new Map<string, Palette>();
 
-/** Every Kadomo theme, in name order. */
+/** Replace the imported themes (adapters/imported-themes.ts reads them from disk). */
+export function setImportedThemes(raws: RawTheme[]): void {
+    IMPORTED = new Map(raws.filter(t => !BUNDLED.has(t.id)).map(t => [t.id, fillPalette(t)]));
+}
+
+/** The themes that ship with Ondara, in name order. */
+export function bundledPalettes(): Palette[] {
+    return [...BUNDLED.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Imported themes, in name order. */
+export function importedPalettes(): Palette[] {
+    return [...IMPORTED.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function isImported(id: string): boolean {
+    return IMPORTED.has(id);
+}
+
+/** Every theme, bundled and imported, in name order. */
 export function allPalettes(): Palette[] {
-    return [...PALETTES.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return [...BUNDLED.values(), ...IMPORTED.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function paletteById(id: string): Palette | null {
-    return PALETTES.get(id) ?? null;
+    return BUNDLED.get(id) ?? IMPORTED.get(id) ?? null;
 }
 
 /** The menu's colors for a palette (themed/kadomo-menu.toml.tpl). */
