@@ -30,6 +30,16 @@ export const DEFAULT_FLOAT_RULES: FloatRule[] = [
     {app: '^(com\\.rastersoft\\.ding|ding)$', action: 'float'},
 ];
 
+/**
+ * wl-copy and wl-paste on compositors without a data-control protocol (GNOME)
+ * map a tiny window for a moment to get focus and own the clipboard. Tiling it
+ * would open a column and push the other windows aside on every copy, so these
+ * windows are never touched, not even as floating.
+ */
+export function isClipboardHelper(appIds: string[]): boolean {
+    return appIds.includes('wl-clipboard');
+}
+
 const regexCache = new Map<string, RegExp | null>();
 
 function compile(src: string): RegExp | null {

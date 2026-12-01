@@ -3,7 +3,7 @@
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
-import {matchRules, type FloatRule, type RuleMatch} from '../core/rules.js';
+import {isClipboardHelper, matchRules, type FloatRule, type RuleMatch} from '../core/rules.js';
 import {appIds, hasTransientParent, isAnyMaximized, windowActor, workspacesOnlyOnPrimary} from './compat.js';
 
 export type Classification =
@@ -15,7 +15,8 @@ export function isIgnorable(win: Meta.Window): boolean {
     if (win.is_override_redirect())
         return true;
     const type = win.get_window_type();
-    return type === Meta.WindowType.DESKTOP || type === Meta.WindowType.DOCK;
+    return type === Meta.WindowType.DESKTOP || type === Meta.WindowType.DOCK ||
+        isClipboardHelper(appIds(win));
 }
 
 export function classify(win: Meta.Window, rules: FloatRule[]): Classification {

@@ -3,7 +3,16 @@ import {describe, expect, it} from 'vitest';
 import {appendMissing, normalizeAccel, removeAdded, sameAccel, withoutAccels} from '../src/core/accel.js';
 import {deserializeStrip, serializeStrip, createStrip, focusedWindow} from '../src/core/model.js';
 import * as ops from '../src/core/ops.js';
-import {DEFAULT_FLOAT_RULES, matchRules, parsePresets, parseRules, parseWidth} from '../src/core/rules.js';
+import {DEFAULT_FLOAT_RULES, isClipboardHelper, matchRules, parsePresets, parseRules, parseWidth} from '../src/core/rules.js';
+
+describe('clipboard helper windows', () => {
+    it("recognizes wl-copy's and wl-paste's focus window", () => {
+        expect(isClipboardHelper(['wl-clipboard'])).toBe(true);
+        expect(isClipboardHelper(['com.mitchellh.ghostty', 'wl-clipboard'])).toBe(true);
+        expect(isClipboardHelper(['com.mitchellh.ghostty'])).toBe(false);
+        expect(isClipboardHelper([])).toBe(false);
+    });
+});
 
 describe('float rules', () => {
     it('floats the calculator and PiP by default', () => {
