@@ -190,6 +190,23 @@ fi
 python3 app-themes/apply.py --defaults ||
     echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency or Starship's colors" >&2
 
+# ---- Theme wallpapers ----
+# Copy the bundled wallpapers into ~/.local/share/ondara/backgrounds/<theme>/.
+# Files already there are left alone, so images the user added or replaced stay.
+BG_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/ondara/backgrounds"
+if [ -d backgrounds ]; then
+    added=0
+    while IFS= read -r -d '' src; do
+        rel=${src#backgrounds/}
+        [ -e "$BG_DEST/$rel" ] && continue
+        mkdir -p "$BG_DEST/$(dirname "$rel")"
+        cp "$src" "$BG_DEST/$rel" && added=$((added + 1))
+    done < <(find backgrounds -type f -print0)
+    if [ "$added" -gt 0 ]; then
+        echo "Added $added theme wallpapers to $BG_DEST"
+    fi
+fi
+
 # ---- Dock on the left ----
 # Ubuntu Dock and Dash to Dock share the dash-to-dock schema. It is either
 # system-wide (Ubuntu, Fedora's RPM) or inside a Dash to Dock installed from
