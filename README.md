@@ -144,12 +144,19 @@ Neovim and Starship. It uses your package manager where it can. Where Starship
 isn't packaged it runs Starship's own installer into `~/.local/bin`, and where
 Ghostty isn't packaged it installs the Ghostty snap if snap is available.
 
+It also installs Google Chrome and Chromium when they're missing. Chromium comes
+from your distro's packages, or the snap on Ubuntu, which ships it only as a
+snap. Chrome comes from Google's `.deb` (Debian, Ubuntu) or `.rpm` (Fedora,
+openSUSE), which adds Google's repository so system updates keep it current.
+On Arch it's built from the `google-chrome` AUR package, through paru or yay if
+you have one, otherwise with `makepkg`. Chrome is x86_64 only.
+
 It also installs JetBrainsMono Nerd Font 3.5.1 into
 `~/.local/share/fonts/ondara-jetbrainsmono-nerd/` unless it's already installed,
 after checking the download's SHA-256. Ghostty gets the Nerd Font at 12pt, a
 20px background blur and 75% opacity. Each of these is set only when your
 Ghostty config doesn't already set it, and GNOME Terminal follows Ghostty's
-font. Pass `--skip-apps` to skip the apps and the font.
+font. Pass `--skip-apps` to skip the apps, the browsers and the font.
 
 To update after pulling or changing the code, run `./install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME

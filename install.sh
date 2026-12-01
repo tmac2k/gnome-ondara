@@ -6,7 +6,7 @@
 #   ./install.sh                           build, install (or update), disable conflicting extensions
 #   ./install.sh --keep-other-tilers       don't disable other extensions
 #   ./install.sh --yes                     answer yes to the Node.js and app install prompts
-#   ./install.sh --skip-apps               don't install Ghostty or the Nerd Font, or offer htop, btop, vim, nvim, Starship
+#   ./install.sh --skip-apps               don't install Ghostty, Chrome, Chromium or the Nerd Font, or offer htop, btop, vim, nvim, Starship
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -207,6 +207,81 @@ if ! $SKIP_APPS; then
     fi
     command -v ghostty >/dev/null || [ -x /snap/bin/ghostty ] ||
         echo "Warning: Ghostty is still missing, so Super+Enter won't open a terminal. See https://ghostty.org/docs/install/binary" >&2
+fi
+
+# ---- Web browsers ----
+# Google Chrome and Chromium, each installed when missing.
+# Chromium: the distro package (Debian, Fedora, Arch, openSUSE), or the snap
+#   where the distro only ships that (Ubuntu).
+# Chrome: Google's .deb or .rpm, which also adds Google's repository so system
+#   updates keep it current; on Arch, the AUR package (through paru or yay
+#   when present, otherwise makepkg). Google builds Chrome for x86_64 only.
+
+have_any() {
+    local c
+    for c in "$@"; do
+        if command -v "$c" >/dev/null || [ -x "/snap/bin/$c" ]; then return 0; fi
+    done
+    return 1
+}
+
+download() {
+    if command -v curl >/dev/null; then curl -fsSL -o "$2" "$1"
+    elif command -v wget >/dev/null; then wget -qO "$2" "$1"
+    else python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2"
+    fi
+}
+
+install_chromium() {
+    if pkg_available chromium; then
+        pkg_install chromium && return 0
+    fi
+    if command -v snap >/dev/null; then
+        sudo snap install chromium && return 0
+    fi
+    return 1
+}
+
+install_chrome() {
+    local tmp status=1 helper
+    [ "$(uname -m)" = x86_64 ] || { echo "Warning: Google Chrome is only built for x86_64" >&2; return 1; }
+    tmp=$(mktemp -d)
+    chmod 755 "$tmp"   # apt reads local .debs as its unprivileged _apt user
+    case "$PM" in
+        apt-get)
+            download https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb "$tmp/google-chrome.deb" &&
+                pkg_install "$tmp/google-chrome.deb" && status=0 ;;
+        dnf|zypper)
+            # Trust Google's signing key first so the package's signature is checked.
+            download https://dl.google.com/linux/linux_signing_key.pub "$tmp/google.pub" &&
+                sudo rpm --import "$tmp/google.pub" &&
+                download https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm "$tmp/google-chrome.rpm" &&
+                pkg_install "$tmp/google-chrome.rpm" && status=0 ;;
+        pacman)
+            helper=""
+            command -v yay >/dev/null && helper=yay
+            command -v paru >/dev/null && helper=paru
+            if [ -n "$helper" ]; then
+                "$helper" -S --needed --noconfirm google-chrome && status=0
+            else
+                sudo pacman -S --needed --noconfirm git base-devel &&
+                    git clone --depth 1 https://aur.archlinux.org/google-chrome.git "$tmp/google-chrome" &&
+                    (cd "$tmp/google-chrome" && makepkg -si --needed --noconfirm) && status=0
+            fi ;;
+    esac
+    rm -rf "$tmp"
+    return $status
+}
+
+if ! $SKIP_APPS; then
+    if ! have_any chromium chromium-browser; then
+        echo "Installing Chromium..."
+        install_chromium || echo "Warning: could not install Chromium; install it with your package manager" >&2
+    fi
+    if ! have_any google-chrome-stable google-chrome; then
+        echo "Installing Google Chrome..."
+        install_chrome || echo "Warning: could not install Google Chrome; see https://www.google.com/chrome/" >&2
+    fi
 fi
 
 # ---- JetBrainsMono Nerd Font ----
