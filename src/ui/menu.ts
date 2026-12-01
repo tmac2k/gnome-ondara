@@ -82,6 +82,7 @@ export class SuperMenu {
     private _rows: St.Widget[] = [];
     private _syncingText = false;
     private _message: {text: string; error: boolean} | null = null;
+    private _sessionId = 0;
 
     constructor(host: MenuHost) {
         this._host = host;
@@ -127,6 +128,10 @@ export class SuperMenu {
     }
 
     close(): void {
+        if (this._sessionId) {
+            Main.sessionMode.disconnect(this._sessionId);
+            this._sessionId = 0;
+        }
         if (this._grab) {
             Main.popModal(this._grab);
             this._grab = null;
@@ -229,6 +234,14 @@ export class SuperMenu {
 
         this._grab = Main.pushModal(this._backdrop, {actionMode: Shell.ActionMode.POPUP});
         this._entry.grab_key_focus();
+
+        // The extension keeps running in unlock-dialog mode, so a menu left open
+        // would sit over the lock screen with its grab buried under the shield's,
+        // drawn but deaf to the keyboard. Close it as soon as the session locks.
+        this._sessionId = Main.sessionMode.connect('updated', () => {
+            if (Main.sessionMode.isLocked)
+                this.close();
+        });
     }
 
     // ------------------------------------------------------------ keys
