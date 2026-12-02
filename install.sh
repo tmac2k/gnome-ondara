@@ -159,6 +159,24 @@ needs_root() {
 }
 any_needs_root() { local i; for ((i=0; i<N; i++)); do ! needs_root "$i" || return 0; done; return 1; }
 
+# What the password is for, one line per kind: "install\t<names>" and
+# "default\t<names>" (an app that is here already, made a system-wide default).
+root_reasons() {
+    local i installs=() defaults=()
+    for ((i=0; i<N; i++)); do
+        needs_root "$i" || continue
+        case "${ITEM_KEY[i]}" in
+            ondara) installs+=("Node.js and npm") ;;
+            ghostty) if have_any ghostty; then defaults+=("Ghostty (terminal)"); else installs+=("Ghostty"); fi ;;
+            chromium) if chromium_present; then defaults+=("Chromium (browser)"); else installs+=("Chromium"); fi ;;
+            dock) installs+=("Dash to Dock") ;;
+            *) installs+=("${ITEM_LABEL[i]}") ;;
+        esac
+    done
+    ((${#installs[@]} == 0)) || printf 'install\t%s\n' "$(IFS=$'\t'; echo "${installs[*]}")"
+    ((${#defaults[@]} == 0)) || printf 'default\t%s\n' "$(IFS=$'\t'; echo "${defaults[*]}")"
+}
+
 # --- choosing --------------------------------------------------------------------
 
 # Turns a category on (its items that are not installed yet; all of them when
@@ -545,7 +563,19 @@ trap cleanup EXIT
 if any_needs_root; then
     command -v sudo >/dev/null || die "installing software needs sudo, and it isn't here."
     if [[ -t 0 ]]; then
-        command sudo -v -p "  Your password, to install software: " || die "sudo didn't accept the password; nothing changed."
+        lead="Your password is needed"
+        while IFS=$'\t' read -r kind rest; do
+            IFS=$'\t' read -r -a names <<<"$rest"
+            case "$kind" in
+                install) printf '  %s%s to install:%s\n' "$BOLD" "$lead" "$RESET" ;;
+                default) printf '  %s%s to make these the system default:%s\n' "$BOLD" "$lead" "$RESET" ;;
+            esac
+            lead="And"
+            wrap_list 70 "${names[@]}" | sed 's/^/    /'
+            printf '\n'
+        done < <(root_reasons)
+        printf '\n'
+        command sudo -v -p "  Your password: " || die "sudo didn't accept the password; nothing changed."
         printf '\n'
     elif ! command sudo -n true 2>/dev/null; then
         printf '  %sNo terminal to ask for your password: steps that need root will fail.%s\n\n' "$YELLOW" "$RESET"
