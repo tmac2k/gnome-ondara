@@ -43,11 +43,25 @@ extension_installed() {
 # Add an extension to GNOME's enabled list. Editing the setting directly
 # works even before the running shell knows about a brand-new extension
 # (`gnome-extensions enable` would fail then); it takes effect at next login.
-# Fails when the extension was already there or the list can't be written.
+# It also comes off disabled-extensions, which wins over enabled-extensions:
+# an extension the user once turned off would otherwise stay off.
+# Fails when the extension was already enabled or the lists can't be written.
 enable_extension() {
-    local now new
+    local now off new
+    off=$(gsettings get org.gnome.shell disabled-extensions 2>/dev/null || echo "@as []")
+    if grep -qF "'$1'" <<< "$off"; then
+        new=$(python3 - "$off" "$1" <<'PY'
+import ast, sys
+raw, uuid = sys.argv[1], sys.argv[2]
+items = ast.literal_eval(raw.removeprefix('@as ').strip() or '[]')
+print(repr([u for u in items if u != uuid]))
+PY
+)
+        gsettings set org.gnome.shell disabled-extensions "$new" 2>/dev/null || return 1
+        off=removed
+    fi
     now=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
-    grep -qF "'$1'" <<< "$now" && return 1
+    if grep -qF "'$1'" <<< "$now"; then [ "$off" = removed ]; return; fi
     new=$(python3 - "$now" "$1" <<'PY'
 import ast, sys
 raw, uuid = sys.argv[1], sys.argv[2]
