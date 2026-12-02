@@ -155,7 +155,7 @@ underneath while it runs, and all of it goes to a log in `/tmp`.
 
 | Category | Items |
 |---|---|
-| **Ondara Core** (on by default) | Ondara itself, its themes and wallpapers, JetBrainsMono Nerd Font, Ghostty, the dock, turning off other tiling extensions, btop, htop, Starship |
+| **Ondara Core** (on by default) | Ondara itself, its themes and wallpapers, JetBrainsMono Nerd Font, square window corners, Ghostty, the dock, turning off other tiling extensions, btop, htop, Starship |
 | **Browsers** | Chromium as the default browser, Google Chrome |
 | **Developer** | git, Vim, Neovim, Visual Studio Code |
 
@@ -178,6 +178,10 @@ What each part does:
   `~/.local/share/fonts/ondara-jetbrainsmono-nerd/`, after checking the
   download's SHA-256. Ghostty, the top bar and the Super menu use it; everything
   else keeps your distribution's fonts.
+- **Square window corners**: GTK 4, libadwaita and GTK 3 apps round their
+  windows' corners, which leaves a gap under the square focus border. A marked
+  block in `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` squares
+  them in apps you open from then on. Delete the block to get rounded corners back.
 - **Ghostty** is what Super+Enter opens. It comes from your package manager,
   or on Debian and Ubuntu the community `.deb` from
   [ghostty-ubuntu](https://github.com/mkasberg/ghostty-ubuntu), or else its
@@ -223,7 +227,7 @@ software `install.sh` installed too. It turns Ondara off, which puts back the GN
 settings it changed, and deletes the extension and its settings. It takes
 Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
 Vim, Neovim and VS Code, resets any GNOME font an older version set to the Nerd
-Font if it still holds it, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
+Font if it still holds it, takes the square-corners block out of `gtk.css`, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
 Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
 
 Every other setting Ondara changes goes back to what it was before Ondara

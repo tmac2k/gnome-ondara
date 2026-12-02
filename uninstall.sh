@@ -406,6 +406,17 @@ new = re.sub(r"\n?^# >>> ondara\b.*?^# <<< ondara[^\n]*\n?", "", text, flags=re.
 if new != text:
     step(f"Take Ondara's Starship block out of {short(bashrc)}", lambda: write(bashrc, new))
 
+# Square window corners
+for version in ("gtk-4.0", "gtk-3.0"):
+    css = CONFIG / version / "gtk.css"
+    text = read(css)
+    new = re.sub(r"\n?^/\* >>> ondara\b.*?^/\* <<< ondara[^\n]*\n?", "", text, flags=re.M | re.S)
+    if new != text:
+        if new.strip():
+            step(f"Take Ondara's square window corners out of {short(css)}", lambda css=css, new=new: write(css, new))
+        elif remove(css):
+            remove_if_empty(css.parent)
+
 # Ptyxis
 for label in sorted(labels):
     remove(DATA / "org.gnome.Ptyxis/palettes" / (label + ".palette"))

@@ -3,9 +3,10 @@
 # under Advanced; nothing is installed until you confirm the review.
 #   Ondara Core   the Ondara extension (window manager and Super menu), built
 #                 here with Node.js; its themes and wallpapers; the
-#                 JetBrainsMono Nerd Font; Ghostty as the default terminal;
-#                 the dock; other tiling extensions turned off; btop, htop
-#                 and the Starship prompt                     (on by default)
+#                 JetBrainsMono Nerd Font; square window corners; Ghostty as
+#                 the default terminal; the dock; other tiling extensions
+#                 turned off; btop, htop and the Starship prompt
+#                                                             (on by default)
 #   Browsers      Chromium as the default browser, and Google Chrome
 #   Developer     git, Vim, Neovim, and VS Code, in the theme's colors
 # Software that is already here is left as it is. Everything this installs is
@@ -58,7 +59,7 @@ while (($#)); do
         --skip-apps) SKIP_APPS=1 ;;
         --keep-other-tilers) KEEP_OTHERS=1 ;;
         --version|-v) echo "$ONDARA_VERSION"; exit 0 ;;
-        -h|--help) sed -n '2,21p' "$ROOT/install.sh" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,22p' "$ROOT/install.sh" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown option: $1 (try --help)" ;;
     esac
     shift
@@ -75,6 +76,7 @@ command -v python3 >/dev/null || die "Ondara needs python3."
 ITEMS=(
     "Ondara Core|ondara|Ondara|the window manager and the Super menu (Super+Space)"
     "Ondara Core|themes|Themes and wallpapers|wallpapers; Ghostty, btop, GNOME Terminal and the editors follow the theme"
+    "Ondara Core|corners|Square window corners|GTK and libadwaita windows meet the focus border; a marked block in gtk.css"
     "Ondara Core|font|JetBrainsMono Nerd Font|for Ghostty, the top bar and the Super menu; from GitHub"
     "Ondara Core|ghostty|Ghostty|the terminal Super+Enter opens, made the default terminal"
     "Ondara Core|dock|Dock|Dash to Dock on the left, hiding when windows need the room"
@@ -119,6 +121,7 @@ for ((i=0; i<N; i++)); do
             ((NODE_OK)) || ITEM_DETAIL[i]="${ITEM_DETAIL[i]}; installs Node.js to build it"
             ;;
         font) font_present && present=1 ;;
+        corners) corners_present && present=1 ;;
         ghostty) have_any ghostty && ITEM_DETAIL[i]="already installed; makes it the default terminal" ;;
         dock) dock_present && ITEM_DETAIL[i]="already here; puts it on the left, hiding when windows need the room" ;;
         tilers)
@@ -148,7 +151,7 @@ needs_root() {
     ((ITEM_ON[i])) || return 1
     case "${ITEM_KEY[i]}" in
         ondara) ((NODE_OK == 0)) ;;
-        themes|font|tilers) return 1 ;;
+        themes|font|corners|tilers) return 1 ;;
         ghostty|chromium) return 0 ;;
         dock) ! dock_present ;;
         *) ((ITEM_PRESENT[i] == 0)) ;;
@@ -469,6 +472,7 @@ install_selected() {
     ! item_on dock || run "Dock on the left" dock_setup || true
     # After the apps it themes.
     ! item_on themes || run "Themes and wallpapers" themes_setup || true
+    ! item_on corners || run "Square window corners" corners_setup || true
     ! item_on tilers || run "Turning off other tilers" disable_tilers || true
 }
 
@@ -485,6 +489,9 @@ finish() {
     if item_on ondara && [[ " ${failed[*]-} " != *" Installing Ondara"* && " ${failed[*]-} " != *" Building Ondara "* ]]; then
         printf '  %sNext%s      %s\n' "$DIM" "$RESET" "$(restart_hint)"
         printf '  %sThen%s      Super+Space opens the Super menu · Super+Enter a terminal\n' "$DIM" "$RESET"
+    fi
+    if item_on corners; then
+        printf '  %sCorners%s   apps you open from now on have square corners\n' "$DIM" "$RESET"
     fi
     if item_on starship; then
         printf '  %sPrompt%s    Starship starts in terminals you open from now on\n' "$DIM" "$RESET"

@@ -177,6 +177,18 @@ themes_setup() {
     fi
 }
 
+# Square corners for GTK and libadwaita windows, in a marked block in
+# ~/.config/gtk-4.0/gtk.css and gtk-3.0/gtk.css, so they meet the focus border.
+corners_present() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    grep -qF '/* >>> ondara' "$config/gtk-4.0/gtk.css" 2>/dev/null &&
+        grep -qF '/* >>> ondara' "$config/gtk-3.0/gtk.css" 2>/dev/null
+}
+
+corners_setup() {
+    python3 app-themes/apply.py --defaults corners
+}
+
 # Starship's prompt turned on in ~/.bashrc, in the Ondara theme's colors.
 starship_setup() {
     command -v starship >/dev/null || { echo "Starship is not installed"; return 1; }

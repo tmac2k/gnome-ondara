@@ -180,6 +180,27 @@ def starship_hook():
         write(bashrc, text + ("" if not text or text.endswith("\n") else "\n") + "\n" + STARSHIP_BLOCK)
 
 
+# GTK and libadwaita apps round their windows' corners, which leaves a gap
+# under Ondara's square focus border. User CSS outranks the theme's, whatever its
+# selectors, so these square them: GTK 4 and libadwaita apps (Ghostty, GNOME's
+# own), and GTK 3 ones (Firefox's title bar). Apps pick it up when they next start.
+CORNERS_BLOCK = """/* >>> ondara (square window corners, to meet Ondara's focus border; delete this block to stop) */
+window, decoration, headerbar, .titlebar {
+  border-radius: 0;
+}
+/* <<< ondara */
+"""
+
+
+def square_corners():
+    for version in ("gtk-4.0", "gtk-3.0"):
+        css = CONFIG / version / "gtk.css"
+        text = read(css)
+        if "/* >>> ondara" not in text:
+            write(css, text + ("" if not text or text.endswith("\n") else "\n") + ("\n" if text else "") + CORNERS_BLOCK)
+            print(f"Squared window corners in {css}")
+
+
 def starship(theme):
     write(CONFIG / "ondara/starship.toml", (theme / "starship.toml").read_text())
     starship_hook()
@@ -553,9 +574,9 @@ def main():
     # The installer runs `apply.py --defaults [PART...]` to set up app defaults before any
     # theme is picked. Parts: ghostty (its config, the default terminal), browser (Chromium
     # as the default browser), starship (its prompt in ~/.bashrc), apps (btop, GNOME
-    # Terminal, GNOME's fonts). No parts: all of them.
+    # Terminal, GNOME's fonts), corners (square window corners in gtk.css). No parts: all of them.
     if sys.argv[1:2] == ["--defaults"]:
-        known = {"ghostty", "browser", "starship", "apps"}
+        known = {"ghostty", "browser", "starship", "apps", "corners"}
         parts = set(sys.argv[2:]) or known
         unknown = parts - known
         if unknown:
@@ -567,6 +588,8 @@ def main():
             default_browser()
         if "starship" in parts and shutil.which("starship"):
             starship_hook()
+        if "corners" in parts:
+            square_corners()
         if "apps" in parts:
             if shutil.which("btop"):
                 btop_transparent()
