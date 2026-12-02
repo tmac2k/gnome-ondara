@@ -157,8 +157,9 @@ yourself first.
 It always installs Ghostty when it's missing, since Super+Enter opens it, and
 makes it the default terminal: first in `~/.config/xdg-terminals.list`, GNOME's
 default-terminal setting, and on Debian and Ubuntu the system's
-`x-terminal-emulator`. It does this once, so a different terminal you pick
-afterwards stays. It offers to install the other terminal apps Ondara themes:
+`x-terminal-emulator`. It also pins Ghostty to the dock. It does this once, so
+a different terminal you pick afterwards stays, and so does Ghostty off the
+dock if you unpin it. It offers to install the other terminal apps Ondara themes:
 htop, btop, vim, Neovim and Starship. It uses your package manager where it can. Where Starship
 isn't packaged it runs Starship's own installer into `~/.local/bin`, and where
 Ghostty isn't packaged it installs the Ghostty snap if snap is available.

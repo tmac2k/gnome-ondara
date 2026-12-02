@@ -144,7 +144,7 @@ elif os.path.exists(stored(path)):
     expect(existsSync(join(home, 'state/ondara/system-font.json'))).toBe(false);
 });
 
-it('makes Ghostty the default terminal once, then keeps a terminal the user picks', () => {
+it('makes Ghostty the default terminal and docks it once, then keeps what the user picks', () => {
     const home = mkdtempSync(join(root, 'default-terminal-'));
     const tools = join(home, 'bin');
     mkdirSync(tools);
@@ -152,7 +152,14 @@ it('makes Ghostty the default terminal once, then keeps a terminal the user pick
     mkdirSync(join(home, 'config'));
     writeFileSync(join(home, 'data/applications/com.mitchellh.ghostty.desktop'), '[Desktop Entry]\n');
     writeFileSync(join(tools, 'ghostty'), '#!/bin/sh\nexit 0\n', {mode: 0o700});
-    writeFileSync(join(tools, 'gsettings'), '#!/bin/sh\nexit 0\n', {mode: 0o700});
+    writeFileSync(join(tools, 'gsettings'), `#!${python}
+import os, sys
+stored = os.path.join(os.environ['HOME'], 'favorites')
+if sys.argv[1:4] == ['set', 'org.gnome.shell', 'favorite-apps']:
+    open(stored, 'w').write(sys.argv[4])
+elif sys.argv[1:4] == ['get', 'org.gnome.shell', 'favorite-apps']:
+    print(open(stored).read() if os.path.exists(stored) else "@as ['org.gnome.Nautilus.desktop']")
+`, {mode: 0o700});
     writeFileSync(join(tools, 'dconf'), `#!${python}
 import os, sys
 verb, path = sys.argv[1:3]
@@ -182,12 +189,17 @@ elif os.path.exists(stored):
     expect(record[list].previous).toBeNull();
     expect(record[gnomeList].previous).toBe('org.gnome.Terminal.desktop\n');
     expect(record['/org/gnome/desktop/default-applications/terminal/exec']).toEqual({previous: null, written: "'ghostty'"});
+    expect(record.dock).toBe('com.mitchellh.ghostty.desktop');
+    const favorites = join(home, 'favorites');
+    expect(readFileSync(favorites, 'utf8')).toBe("['com.mitchellh.ghostty.desktop', 'org.gnome.Nautilus.desktop']");
 
     writeFileSync(gnomeList, 'org.gnome.Terminal.desktop\n');
     writeFileSync(exec, "'kgx'");
+    writeFileSync(favorites, "['org.gnome.Nautilus.desktop']");
     run();
     expect(readFileSync(gnomeList, 'utf8')).toBe('org.gnome.Terminal.desktop\n');
     expect(readFileSync(exec, 'utf8')).toBe("'kgx'");
+    expect(readFileSync(favorites, 'utf8')).toBe("['org.gnome.Nautilus.desktop']");
 });
 
 it('makes Chromium the default browser and docks it once, then keeps what the user picks', () => {

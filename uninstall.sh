@@ -444,6 +444,7 @@ try:
     chosen = json.loads(read(STATE / "default-terminal.json") or "{}")
 except ValueError:
     chosen = {}
+terminal_docked = chosen.pop("dock", None)
 for target, change in chosen.items():
     previous, wrote = change.get("previous"), change.get("written")
     if target.startswith("/org/"):
@@ -497,11 +498,12 @@ for target, types in (browser.get("mime") or {}).items():
     else:
         step(f"Put back the apps that opened {', '.join(restored)} in {short(path)}",
              lambda path=path, kept=kept: write(path, "\n".join(kept) + "\n"))
-docked = browser.get("dock")
+# Ghostty's and Chromium's places in the dock, where install.sh pinned them.
 favorites = value(out("gsettings", "get", SHELL, "favorite-apps"))
-if docked and isinstance(favorites, list) and docked in favorites:
-    step(f"Take {docked} back out of the dock",
-         lambda: call("gsettings", "set", SHELL, "favorite-apps", str([f for f in favorites if f != docked])))
+undocked = [d for d in (terminal_docked, browser.get("dock")) if d and isinstance(favorites, list) and d in favorites]
+if undocked:
+    step(f"Take {' and '.join(undocked)} back out of the dock",
+         lambda: call("gsettings", "set", SHELL, "favorite-apps", str([f for f in favorites if f not in undocked])))
 
 # Vim and Neovim
 vim, nvim = HOME / ".vim", CONFIG / (os.environ.get("NVIM_APPNAME") or "nvim")

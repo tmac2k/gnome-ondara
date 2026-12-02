@@ -415,7 +415,7 @@ fi
 # point Starship's prompt colors at the Ondara theme from ~/.bashrc, and give
 # GNOME back its own fonts where an older version set the Nerd Font. Also make
 # Ghostty the default terminal: first in ~/.config/xdg-terminals.list and
-# GNOME's default-terminal setting. And make Chromium the default browser, in
+# GNOME's default-terminal setting, and pin it to the dock. And make Chromium the default browser, in
 # ~/.config/mimeapps.list, and put it first in the dock.
 python3 app-themes/apply.py --defaults ||
     echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors, GNOME's fonts, the default terminal or the default browser" >&2

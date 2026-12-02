@@ -275,10 +275,26 @@ def desktop_id(names):
     return None
 
 
+def pin_to_dock(desktop, done):
+    # Put desktop first in the dock (GNOME's favorite apps), once: done["dock"] records it
+    # for uninstall.sh, and after that a user who unpins it keeps it unpinned.
+    if not shutil.which("gsettings") or "dock" in done:
+        return
+    shown = subprocess.run(["gsettings", "get", "org.gnome.shell", "favorite-apps"], capture_output=True, text=True)
+    try:
+        favorites = ast.literal_eval(re.sub(r"^@as ", "", shown.stdout.strip()))
+    except (ValueError, SyntaxError):
+        favorites = None
+    if shown.returncode == 0 and isinstance(favorites, list) and desktop not in favorites:
+        subprocess.run(["gsettings", "set", "org.gnome.shell", "favorite-apps", str([desktop, *favorites])], check=True)
+        done["dock"] = desktop
+
+
 def default_terminal():
     # Make Ghostty the default terminal: first in xdg-terminals.list, which xdg-terminal-exec
-    # and GLib read, and GNOME's default-applications terminal setting. Each is changed once,
-    # with what it held before recorded for uninstall.sh; after that the user's own choice stays.
+    # and GLib read, and GNOME's default-applications terminal setting, and pin it to the dock.
+    # Each is changed once, with what it held before recorded for uninstall.sh; after that the
+    # user's own choice stays.
     record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/default-terminal.json"
     try:
         done = json.loads(read(record) or "{}")
@@ -305,6 +321,7 @@ def default_terminal():
                 continue
             value = "\n".join([desktop, *(line for line in lines if line.strip() != desktop)]) + "\n"
             claim(str(path), previous, value, lambda: write(path, value))
+        pin_to_dock(desktop, done)
 
     if shutil.which("gsettings") and shutil.which("dconf"):
         schema = TERMINAL_SETTING.strip("/").replace("/", ".")
@@ -370,15 +387,7 @@ def default_browser():
         if lines != before:
             write(path, "\n".join(lines) + "\n")
 
-    if shutil.which("gsettings") and "dock" not in done:
-        shown = subprocess.run(["gsettings", "get", "org.gnome.shell", "favorite-apps"], capture_output=True, text=True)
-        try:
-            favorites = ast.literal_eval(re.sub(r"^@as ", "", shown.stdout.strip()))
-        except (ValueError, SyntaxError):
-            favorites = None
-        if shown.returncode == 0 and isinstance(favorites, list) and desktop not in favorites:
-            subprocess.run(["gsettings", "set", "org.gnome.shell", "favorite-apps", str([desktop, *favorites])], check=True)
-            done["dock"] = desktop
+    pin_to_dock(desktop, done)
     write(record, json.dumps(done, indent=2) + "\n")
 
 
