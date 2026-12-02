@@ -235,8 +235,8 @@ export const KADOMO_THEMES: RawTheme[] = [
         }
     },
     {
-        id: "mr-robot",
-        name: "Mr. Robot",
+        id: "night-shift",
+        name: "Night Shift",
         values: {
             mode: "dark",
             accent: "#3a9e9e",
@@ -387,8 +387,8 @@ export const KADOMO_THEMES: RawTheme[] = [
         }
     },
     {
-        id: "sora",
-        name: "Sora",
+        id: "glacier",
+        name: "Glacier",
         values: {
             mode: "dark",
             accent: "#80c8e0",

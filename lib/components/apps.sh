@@ -141,10 +141,17 @@ ghostty_setup() {
 
 # Copy the bundled wallpapers into ~/.local/share/ondara/backgrounds/<theme>/.
 # Files already there are left alone, so images the user added or replaced stay.
+# A renamed theme's folder moves to its new name first (RENAMED_THEMES in
+# src/core/menu/palette.ts), so images the user added there come along.
 BG_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/ondara/backgrounds"
 copy_wallpapers() {
-    local src rel added=0
+    local src rel added=0 pair
     [ -d backgrounds ] || return 0
+    for pair in mr-robot:night-shift sora:glacier; do
+        if [ -d "$BG_DEST/${pair%%:*}" ] && [ ! -e "$BG_DEST/${pair#*:}" ]; then
+            mv "$BG_DEST/${pair%%:*}" "$BG_DEST/${pair#*:}" || return 1
+        fi
+    done
     while IFS= read -r -d '' src; do
         rel=${src#backgrounds/}
         [ -e "$BG_DEST/$rel" ] && continue

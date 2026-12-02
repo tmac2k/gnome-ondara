@@ -8,7 +8,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {githubRepoUrl, repoLabel} from '../core/github.js';
-import {DEFAULT_THEME, importedPalettes, isImported, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
+import {DEFAULT_THEME, RENAMED_THEMES, importedPalettes, isImported, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
 import {chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './backgrounds.js';
 import {loadImportedThemes, readCatalog} from './imported-themes.js';
 import {changeRemembered} from './originals.js';
@@ -167,6 +167,7 @@ export class ThemeService {
 
     constructor(settings: SettingsAdapter) {
         this._settings = settings;
+        this._migrateRenamed();
         loadImportedThemes();
         // Only a change to the current theme's pick should repaint the desktop.
         this._appliedBackground = `${this.current.id}:${this.background ?? ''}`;
@@ -393,6 +394,26 @@ export class ThemeService {
                 Main.notify('Ondara', `Couldn't uninstall ${label}. ${(e as Error).message}`);
             }
         });
+    }
+
+    /** Settings that name a renamed theme (RENAMED_THEMES) move to its new id. */
+    private _migrateRenamed(): void {
+        const gs = this._settings.gsettings;
+        const theme = gs.get_string('theme');
+        if (theme in RENAMED_THEMES)
+            gs.set_string('theme', RENAMED_THEMES[theme]);
+        const map = gs.get_value('theme-backgrounds').deepUnpack() as Record<string, string>;
+        let changed = false;
+        for (const [from, to] of Object.entries(RENAMED_THEMES)) {
+            if (from in map) {
+                if (!(to in map))
+                    map[to] = map[from];
+                delete map[from];
+                changed = true;
+            }
+        }
+        if (changed)
+            gs.set_value('theme-backgrounds', new GLib.Variant('a{ss}', map));
     }
 
     /** Settings that name removed themes: switch away from one in use, drop its wallpaper pick. */

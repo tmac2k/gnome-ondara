@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {formatAccel, formatAccels} from '../src/core/menu/keys.js';
 import {Catalog, Categories, MenuModel, ROOT, type MenuItem} from '../src/core/menu/model.js';
 import {
-    allPalettes, fillPalette, menuColors, mix, nearestGnomeAccent, paletteById, parseGradient,
+    allPalettes, fillPalette, menuColors, mix, nearestGnomeAccent, paletteById, parseGradient, RENAMED_THEMES,
 } from '../src/core/menu/palette.js';
 import {SearchIndex, Tier, words} from '../src/core/menu/search.js';
 import {boost, emptyUsage, frecency, recordRun, sanitizeUsage} from '../src/core/menu/usage.js';
@@ -199,9 +199,16 @@ describe('catalog and model', () => {
 describe('palettes', () => {
     it('ships the fourteen Kadomo themes and Solaris - Light', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
-            'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'gruvbox', 'hackerman', 'mr-robot',
-            'robzee84', 'rose-pine', 'solaris', 'solaris-light', 'sora', 'synthwave', 'tmac2k', 'white',
+            'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'glacier', 'gruvbox', 'hackerman',
+            'night-shift', 'robzee84', 'rose-pine', 'solaris', 'solaris-light', 'synthwave', 'tmac2k', 'white',
         ]);
+    });
+
+    it('renames themes to ids that exist, from ids that no longer do', () => {
+        for (const [from, to] of Object.entries(RENAMED_THEMES)) {
+            expect(paletteById(from)).toBeNull();
+            expect(paletteById(to)).not.toBeNull();
+        }
     });
 
     it('fills missing colors like palette.awk', () => {
