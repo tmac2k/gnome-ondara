@@ -173,7 +173,10 @@ export function fillPalette(raw: RawTheme): Palette {
     fill('dim_background', mix(bg, fg, 0.04));
     fill('line_highlight_border', mix(bg, fg, 0.3));
     fill('diff_background', mix(bg, P.blue, 0.1));
-    const slots = ['background', ...ansi, 'foreground', 'muted', ...ansi.map(k => `bright_${k}`), 'bright_foreground'];
+    // ANSI black is the background on dark themes, but light terminals treat it as
+    // dark text (htop's Light Terminal scheme draws most of its text in it), so
+    // there it is the foreground.
+    const slots = [mode === 'light' ? 'foreground' : 'background', ...ansi, 'foreground', 'muted', ...ansi.map(k => `bright_${k}`), 'bright_foreground'];
     slots.forEach((key, i) => fill(`color${i}`, P[key]));
 
     const border = parseGradient(v.hyprland_active_border);

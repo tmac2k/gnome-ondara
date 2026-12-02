@@ -194,6 +194,15 @@ describe('palettes', () => {
         expect(p.border).toEqual(['#61afef']);
     });
 
+    it('makes ANSI black readable text on light themes', () => {
+        // htop's Light Terminal scheme draws its process list in ANSI black.
+        for (const id of ['rose-pine', 'solaris-light', 'catppuccin-latte', 'white']) {
+            const c = paletteById(id)!.colors;
+            expect(c.color0, id).toBe(c.foreground);
+        }
+        expect(paletteById('solaris')!.colors.color0).toBe(paletteById('solaris')!.colors.background);
+    });
+
     it('maps tmac2k onto the menu template', () => {
         const c = menuColors(paletteById('tmac2k')!);
         expect(c.background).toBe('#000000');
