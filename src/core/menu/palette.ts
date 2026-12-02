@@ -38,7 +38,7 @@ export interface MenuColors {
 export const DEFAULT_THEME = 'tmac2k';
 
 /** Theme ids that were renamed: old id -> new id. A saved setting with an old id moves to the new one. */
-export const RENAMED_THEMES: Readonly<Record<string, string>> = {'mr-robot': 'night-shift', 'sora': 'glacier'};
+export const RENAMED_THEMES: Readonly<Record<string, string>> = {'mr-robot': 'night-shift', 'solaris': 'solaris-dark', 'sora': 'glacier'};
 
 // ---------------------------------------------------------------- color math
 

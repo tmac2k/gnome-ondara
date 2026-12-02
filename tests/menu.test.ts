@@ -200,7 +200,7 @@ describe('palettes', () => {
     it('ships the fourteen Kadomo themes and Solaris - Light', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
             'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'glacier', 'gruvbox', 'hackerman',
-            'night-shift', 'robzee84', 'rose-pine', 'solaris', 'solaris-light', 'synthwave', 'tmac2k', 'white',
+            'night-shift', 'robzee84', 'rose-pine', 'solaris-dark', 'solaris-light', 'synthwave', 'tmac2k', 'white',
         ]);
     });
 
@@ -225,7 +225,7 @@ describe('palettes', () => {
             const c = paletteById(id)!.colors;
             expect(c.color0, id).toBe(c.foreground);
         }
-        expect(paletteById('solaris')!.colors.color0).toBe(paletteById('solaris')!.colors.background);
+        expect(paletteById('solaris-dark')!.colors.color0).toBe(paletteById('solaris-dark')!.colors.background);
     });
 
     it('maps tmac2k onto the menu template', () => {

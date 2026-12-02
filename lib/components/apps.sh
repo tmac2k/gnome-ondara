@@ -147,7 +147,7 @@ BG_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/ondara/backgrounds"
 copy_wallpapers() {
     local src rel added=0 pair
     [ -d backgrounds ] || return 0
-    for pair in mr-robot:night-shift sora:glacier; do
+    for pair in mr-robot:night-shift solaris:solaris-dark sora:glacier; do
         if [ -d "$BG_DEST/${pair%%:*}" ] && [ ! -e "$BG_DEST/${pair#*:}" ]; then
             mv "$BG_DEST/${pair%%:*}" "$BG_DEST/${pair#*:}" || return 1
         fi

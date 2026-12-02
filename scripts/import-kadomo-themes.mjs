@@ -39,12 +39,17 @@ for (const id of readdirSync(themesDir).sort()) {
     if (!existsSync(file))
         continue;
     const values = parse(readFileSync(file, 'utf8'));
-    // Kadomo's README names Rosé Pine with its accent. Solaris pairs with
-    // Ondara's own Solaris - Light (src/core/menu/ondara-themes.ts).
-    const NAMES = {'rose-pine': 'Rosé Pine', 'solaris': 'Solaris - Dark'};
+    // Kadomo's README names Rosé Pine with its accent.
+    const NAMES = {'rose-pine': 'Rosé Pine'};
     // Kadomo themes Ondara ships under its own names: Kadomo id -> [id, name].
-    // Keep in step with RENAMED_THEMES in src/core/menu/palette.ts.
-    const RENAMED = {'mr-robot': ['night-shift', 'Night Shift'], 'sora': ['glacier', 'Glacier']};
+    // Solaris - Dark pairs with Ondara's own Solaris - Light
+    // (src/core/menu/ondara-themes.ts). Keep in step with RENAMED_THEMES in
+    // src/core/menu/palette.ts.
+    const RENAMED = {
+        'mr-robot': ['night-shift', 'Night Shift'],
+        'solaris': ['solaris-dark', 'Solaris - Dark'],
+        'sora': ['glacier', 'Glacier'],
+    };
     const [ondaraId, name] = RENAMED[id] ?? [id, NAMES[id] ?? displayName(id)];
     themes.push({id: ondaraId, name, values});
 }

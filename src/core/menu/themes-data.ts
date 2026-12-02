@@ -350,7 +350,7 @@ export const KADOMO_THEMES: RawTheme[] = [
         }
     },
     {
-        id: "solaris",
+        id: "solaris-dark",
         name: "Solaris - Dark",
         values: {
             mode: "dark",
