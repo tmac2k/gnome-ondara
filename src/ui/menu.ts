@@ -81,6 +81,8 @@ export class SuperMenu {
     private _footer: St.Label | null = null;
     private _rows: St.Widget[] = [];
     private _syncingText = false;
+    private _rendering = false;
+    private _renderAgain = false;
     private _message: {text: string; error: boolean} | null = null;
     private _sessionId = 0;
 
@@ -394,7 +396,30 @@ export class SuperMenu {
 
     // ------------------------------------------------------------ rendering
 
+    /**
+     * Rebuild the panel from the model. Never re-entrant: destroying the row
+     * under a pressed pointer makes Clutter repick at once and deliver events
+     * to the rows that are still being torn down, and a nested
+     * destroy_all_children() aborts the whole shell (and the session with it).
+     */
     private _render(): void {
+        if (this._rendering) {
+            this._renderAgain = true;
+            return;
+        }
+        this._rendering = true;
+        try {
+            do {
+                this._renderAgain = false;
+                this._renderOnce();
+            } while (this._renderAgain && this.isOpen);
+        } finally {
+            this._rendering = false;
+            this._renderAgain = false;
+        }
+    }
+
+    private _renderOnce(): void {
         const m = this._model;
         if (!m || !this._frame || !this._list || !this._inner)
             return;
@@ -504,6 +529,9 @@ export class SuperMenu {
         }
 
         box.connect('enter-event', () => {
+            // Rows being torn down mid-render still get crossing events; they are stale.
+            if (this._rendering)
+                return Clutter.EVENT_PROPAGATE;
             if (this._model && this._model.selection !== index) {
                 this._model.select(index);
                 this._render();
@@ -511,7 +539,7 @@ export class SuperMenu {
             return Clutter.EVENT_PROPAGATE;
         });
         box.connect('button-release-event', () => {
-            if (!this._model)
+            if (!this._model || this._rendering)
                 return Clutter.EVENT_STOP;
             this._model.select(index);
             const effect = this._model.activate();

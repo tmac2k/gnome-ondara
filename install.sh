@@ -378,6 +378,17 @@ PY
     fi
 fi
 
+# After GNOME Shell crashes, gnome-session turns every user extension off with
+# this switch and never turns it back on, so Ondara would stay dead no matter
+# how often it is reinstalled.
+if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = "true" ]; then
+    if gsettings set org.gnome.shell disable-user-extensions false 2>/dev/null; then
+        echo "Turned user extensions back on (GNOME had switched them all off after a shell crash)"
+    else
+        echo "Warning: GNOME has all user extensions switched off; turn them on in the Extensions app." >&2
+    fi
+fi
+
 # Extensions that also tile windows and grab the same shortcuts.
 CONFLICTING=(
     tiling-assistant@ubuntu.com
