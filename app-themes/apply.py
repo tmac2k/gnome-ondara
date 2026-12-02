@@ -283,6 +283,29 @@ def reset_system_fonts():
     record.unlink()
 
 
+UBUNTU_FONTS = (
+    ("org.gnome.desktop.interface", "/org/gnome/desktop/interface/", "font-name", "'Ubuntu Sans 11'"),
+    ("org.gnome.desktop.interface", "/org/gnome/desktop/interface/", "document-font-name", "'Ubuntu Sans 11'"),
+    ("org.gnome.desktop.wm.preferences", "/org/gnome/desktop/wm/preferences/", "titlebar-font", "'Ubuntu Sans Bold 11'"),
+)
+
+
+def ubuntu_font():
+    # The opt-in Ubuntu Sans for GNOME's interface, document and titlebar fonts, as Ubuntu
+    # sets them. The monospace font and the Nerd Font places keep theirs. set_setting records
+    # what each held before, for uninstall.sh; one the user has changed since Ondara set it
+    # is theirs, and stays.
+    try:
+        recorded = json.loads(read(STATE / "originals.json") or "{}").get("dconf", {})
+    except ValueError:
+        recorded = {}
+    for schema, path, key, value in UBUNTU_FONTS:
+        written = (recorded.get(path + key) or {}).get("written")
+        if written is not None and dconf_value(path + key) != written:
+            continue
+        set_setting(schema, path, key, value)
+
+
 GHOSTTY_DESKTOP_IDS = ("com.mitchellh.ghostty.desktop", "ghostty_ghostty.desktop")  # package, snap
 TERMINAL_SETTING = "/org/gnome/desktop/default-applications/terminal/"
 
@@ -574,11 +597,12 @@ def main():
     # The installer runs `apply.py --defaults [PART...]` to set up app defaults before any
     # theme is picked. Parts: ghostty (its config, the default terminal), browser (Chromium
     # as the default browser), starship (its prompt in ~/.bashrc), apps (btop, GNOME
-    # Terminal, GNOME's fonts), corners (square window corners in gtk.css). No parts: all of them.
+    # Terminal, GNOME's fonts), corners (square window corners in gtk.css), ubuntu-font (the
+    # opt-in Ubuntu Sans as GNOME's interface font). No parts: all of them but ubuntu-font.
     if sys.argv[1:2] == ["--defaults"]:
         known = {"ghostty", "browser", "starship", "apps", "corners"}
         parts = set(sys.argv[2:]) or known
-        unknown = parts - known
+        unknown = parts - known - {"ubuntu-font"}
         if unknown:
             sys.exit("Unknown --defaults part: " + ", ".join(sorted(unknown)))
         if "ghostty" in parts and shutil.which("ghostty"):
@@ -590,6 +614,8 @@ def main():
             starship_hook()
         if "corners" in parts:
             square_corners()
+        if "ubuntu-font" in parts and shutil.which("gsettings"):
+            ubuntu_font()
         if "apps" in parts:
             if shutil.which("btop"):
                 btop_transparent()

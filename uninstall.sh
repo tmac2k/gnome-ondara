@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uninstall Ondara: turn the extension off and delete it, take Ondara's themes
-# back out of the apps it themed, delete its wallpapers, font and data, and
+# back out of the apps it themed, delete its wallpapers, fonts and data, and
 # remove the software install.sh installed.
 #
 # install.sh lists every package, snap and file it installs in
@@ -77,6 +77,7 @@ STATE, CACHE = xdg("XDG_STATE_HOME", ".local/state") / "ondara", xdg("XDG_CACHE_
 EXT = DATA / "gnome-shell/extensions" / uuid
 SHARE = DATA / "ondara"
 FONT = DATA / "fonts/ondara-jetbrainsmono-nerd"
+UBUNTU_FONT = DATA / "fonts/ondara-ubuntu-sans"
 SCHEMA, DCONF = "org.gnome.shell.extensions.ondara", "/org/gnome/shell/extensions/ondara/"
 SHELL, WM = "org.gnome.shell", "org.gnome.desktop.wm.keybindings"
 
@@ -346,8 +347,8 @@ def remembered(file, key):
 
 
 # GNOME settings Ondara changed (light or dark style, accent color, wallpaper, the
-# dock, GNOME Terminal's and Ptyxis's colors), back to what they were. A setting
-# the user has changed since stays.
+# dock, GNOME Terminal's and Ptyxis's colors, the opt-in Ubuntu Sans font), back
+# to what they were. A setting the user has changed since stays.
 if shutil.which("dconf"):
     for target, change in remembered_dconf.items():
         written, previous = change.get("written"), change.get("previous")
@@ -597,7 +598,8 @@ elif SHARE.is_dir() and not DRY:
         remove_if_empty(directory)
     remove_if_empty(SHARE)
 
-if remove(FONT) and not DRY and shutil.which("fc-cache"):
+fonts_removed = [remove(folder) for folder in (FONT, UBUNTU_FONT)]
+if any(fonts_removed) and not DRY and shutil.which("fc-cache"):
     subprocess.run(["fc-cache", "-f"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 remove(CACHE)
 for child in (sorted(STATE.iterdir()) if STATE.is_dir() else ()):
@@ -867,7 +869,7 @@ if $INTERACTIVE; then
 
     review_table() {
         local fields=()
-        fields+=("Removes${TAB}the Ondara extension, its colors in your apps,"$'\n'"its wallpapers and font")
+        fields+=("Removes${TAB}the Ondara extension, its colors in your apps,"$'\n'"its wallpapers and fonts")
         if $PURGE; then fields+=("Purges${TAB}wallpapers you added under ~/.local/share/ondara"); fi
         fields+=("Puts back${TAB}settings Ondara changed, unless you have changed"$'\n'"them since")
         if ((total)); then

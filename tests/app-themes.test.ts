@@ -144,6 +144,62 @@ elif os.path.exists(stored(path)):
     expect(existsSync(join(home, 'state/ondara/system-font.json'))).toBe(false);
 });
 
+it('sets the opt-in Ubuntu Sans as GNOME\'s interface font, recording it, and keeps a font the user picks after', () => {
+    const home = mkdtempSync(join(root, 'ubuntu-font-'));
+    const tools = join(home, 'bin');
+    mkdirSync(tools);
+    // dconf keeps each key in a file; gsettings writes through it.
+    const store = `import os, sys
+def stored(path):
+    return os.path.join(os.environ['HOME'], 'dconf', path.strip('/').replace('/', '.'))
+`;
+    writeFileSync(join(tools, 'dconf'), `#!${python}
+${store}
+verb, path = sys.argv[1:3]
+if verb == 'write':
+    os.makedirs(os.path.dirname(stored(path)), exist_ok=True)
+    open(stored(path), 'w').write(sys.argv[3])
+elif verb == 'reset':
+    os.path.exists(stored(path)) and os.remove(stored(path))
+elif os.path.exists(stored(path)):
+    print(open(stored(path)).read())
+`, {mode: 0o700});
+    writeFileSync(join(tools, 'gsettings'), `#!${python}
+${store}
+verb, schema, key = sys.argv[1:4]
+path = '/' + schema.replace('.', '/') + '/' + key
+if verb == 'set':
+    os.makedirs(os.path.dirname(stored(path)), exist_ok=True)
+    open(stored(path), 'w').write(sys.argv[4])
+`, {mode: 0o700});
+    const key = (name: string) => join(home, 'dconf', `org.gnome.desktop.${name}`);
+    mkdirSync(join(home, 'dconf'));
+    writeFileSync(key('interface.font-name'), "'Cantarell 11'");
+    writeFileSync(key('interface.monospace-font-name'), "'Source Code Pro 10'");
+    const env = {HOME: home, PATH: tools, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')};
+    const run = (...parts: string[]) =>
+        execFileSync(python, [join(bundle, 'apply.py'), '--defaults', ...parts], {stdio: 'inherit', env});
+
+    // Plain --defaults leaves it alone: it is opt-in.
+    run();
+    expect(readFileSync(key('interface.font-name'), 'utf8')).toBe("'Cantarell 11'");
+
+    run('ubuntu-font');
+    expect(readFileSync(key('interface.font-name'), 'utf8')).toBe("'Ubuntu Sans 11'");
+    expect(readFileSync(key('interface.document-font-name'), 'utf8')).toBe("'Ubuntu Sans 11'");
+    expect(readFileSync(key('wm.preferences.titlebar-font'), 'utf8')).toBe("'Ubuntu Sans Bold 11'");
+    expect(readFileSync(key('interface.monospace-font-name'), 'utf8')).toBe("'Source Code Pro 10'");
+    const recorded = JSON.parse(readFileSync(join(home, 'state/ondara/originals.json'), 'utf8')).dconf;
+    expect(recorded['/org/gnome/desktop/interface/font-name']).toEqual({previous: "'Cantarell 11'", written: "'Ubuntu Sans 11'"});
+    expect(recorded['/org/gnome/desktop/wm/preferences/titlebar-font']).toEqual({previous: null, written: "'Ubuntu Sans Bold 11'"});
+
+    // The user picks another titlebar font; installing again keeps it.
+    writeFileSync(key('wm.preferences.titlebar-font'), "'Inter Bold 11'");
+    run('ubuntu-font');
+    expect(readFileSync(key('wm.preferences.titlebar-font'), 'utf8')).toBe("'Inter Bold 11'");
+    expect(readFileSync(key('interface.font-name'), 'utf8')).toBe("'Ubuntu Sans 11'");
+});
+
 it('makes Ghostty the default terminal and docks it once, then keeps what the user picks', () => {
     const home = mkdtempSync(join(root, 'default-terminal-'));
     const tools = join(home, 'bin');

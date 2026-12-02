@@ -161,9 +161,14 @@ underneath while it runs, and all of it goes to a log in `/tmp`.
 | **Ondara Core** (on by default) | Ondara itself, its themes and wallpapers, JetBrainsMono Nerd Font, square window corners, Ghostty, the dock, turning off other tiling extensions, btop, htop, Starship |
 | **Browsers** | Chromium as the default browser, Google Chrome |
 | **Developer** | git, Vim, Neovim, Visual Studio Code |
+| **Ubuntu Font** (off by default) | Ubuntu Sans as GNOME's interface, document and window-title font |
+
+The menu starts with what you picked the last time you installed from it
+(kept in `~/.local/state/ondara/choices`), so categories and items you turned
+on stay on. Unchecking something later doesn't undo it; `./uninstall.sh` does.
 
 Without a terminal, or for scripts, pass `--yes` to install Ondara Core
-without asking, or `--only core,browsers,developer` to pick categories.
+without asking, or `--only core,browsers,developer,ubuntu-font` to pick categories.
 `--skip-apps` installs no software (only the extension, its themes and
 wallpapers, and turning off other tilers), and `--keep-other-tilers` leaves
 other tiling extensions on.
@@ -181,6 +186,12 @@ What each part does:
   `~/.local/share/fonts/ondara-jetbrainsmono-nerd/`, after checking the
   download's SHA-256. Ghostty, the top bar and the Super menu use it; everything
   else keeps your distribution's fonts.
+- **Ubuntu Sans** 1.006, Canonical's Ubuntu font, goes into
+  `~/.local/share/fonts/ondara-ubuntu-sans/` from its GitHub release, after
+  checking the download's SHA-256 (Debian packages it only in non-free). It
+  becomes GNOME's interface and document font (Ubuntu Sans 11) and window-title
+  font (Ubuntu Sans Bold 11), as on Ubuntu. GNOME's monospace font and the
+  places that use the Nerd Font keep theirs. A font you pick afterwards stays.
 - **Square window corners**: GTK 4, libadwaita and GTK 3 apps round their
   windows' corners, which leaves a gap under the square focus border. A marked
   block in `~/.config/gtk-4.0/gtk.css` and `~/.config/gtk-3.0/gtk.css` squares
@@ -230,8 +241,8 @@ software `install.sh` installed too. It turns Ondara off, which puts back the GN
 settings it changed, and deletes the extension and its settings. It takes
 Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
 Vim, Neovim and VS Code, resets any GNOME font an older version set to the Nerd
-Font if it still holds it, takes the square-corners block out of `gtk.css`, deletes its folder icon themes, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
-Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
+Font if it still holds it, puts back the GNOME fonts Ubuntu Sans replaced, takes the square-corners block out of `gtk.css`, deletes its folder icon themes, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes, Nerd Font
+and Ubuntu Sans. Wallpapers you added yourself stay unless you pass `--purge`.
 
 Every other setting Ondara changes goes back to what it was before Ondara
 first changed it: GNOME's light or dark style, accent color, icon theme and wallpaper, the

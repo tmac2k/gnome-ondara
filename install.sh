@@ -9,13 +9,17 @@
 #                                                             (on by default)
 #   Browsers      Chromium as the default browser, and Google Chrome
 #   Developer     git, Vim, Neovim, and VS Code, in the theme's colors
+#   Ubuntu Font   Ubuntu Sans as GNOME's interface, document and window-title
+#                 font; the Nerd Font places keep theirs         (off by default)
 # Software that is already here is left as it is. Everything this installs is
-# recorded, and ./uninstall.sh removes exactly that again.
+# recorded, and ./uninstall.sh removes exactly that again. The menu starts with
+# what you picked the last time you installed from it.
 #
 # Usage: ./install.sh [--yes | --only LIST] [--skip-apps] [--keep-other-tilers]
 #   --yes                ask nothing, and install Ondara Core
 #   --only LIST          ask nothing, and install these categories,
-#                        comma-separated: core, browsers, developer
+#                        comma-separated: core, browsers, developer,
+#                        ubuntu-font
 #   --skip-apps          install no software: only the extension, its themes,
 #                        and turning off other tilers
 #   --keep-other-tilers  leave other tiling extensions on
@@ -38,12 +42,13 @@ ONLY_CATS=""
 SKIP_APPS=0
 KEEP_OTHERS=0
 
-CATS=("Ondara Core" Browsers Developer)
-CAT_KEYS=(core browsers developer)
+CATS=("Ondara Core" Browsers Developer "Ubuntu Font")
+CAT_KEYS=(core browsers developer ubuntu-font)
 CAT_BLURB=(
     "window manager, Super menu, themes, Ghostty, dock"
     "Chromium as the default browser, Google Chrome"
     "git, Vim, Neovim, VS Code in the theme's colors"
+    "Ubuntu Sans for GNOME's interface and window titles"
 )
 
 while (($#)); do
@@ -59,7 +64,7 @@ while (($#)); do
         --skip-apps) SKIP_APPS=1 ;;
         --keep-other-tilers) KEEP_OTHERS=1 ;;
         --version|-v) echo "$ONDARA_VERSION"; exit 0 ;;
-        -h|--help) sed -n '2,22p' "$ROOT/install.sh" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,26p' "$ROOT/install.sh" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown option: $1 (try --help)" ;;
     esac
     shift
@@ -90,16 +95,17 @@ ITEMS=(
     "Developer|vim|Vim|editor, in the theme's colors"
     "Developer|neovim|Neovim|editor, in the theme's colors"
     "Developer|vscode|Visual Studio Code|editor, from Microsoft's repository; in the theme's colors"
+    "Ubuntu Font|ubuntufont|Ubuntu Sans|GNOME's interface, document and window-title font; not the Nerd Font places; from GitHub"
 )
 # Items that install software, which --skip-apps leaves out.
-APP_KEYS=" font ghostty dock btop htop starship chromium chrome git vim neovim vscode "
+APP_KEYS=" font ubuntufont ghostty dock btop htop starship chromium chrome git vim neovim vscode "
 
-ITEM_CAT=(); ITEM_KEY=(); ITEM_LABEL=(); ITEM_DETAIL=(); ITEM_ON=(); ITEM_PRESENT=()
+ITEM_CAT=(); ITEM_KEY=(); ITEM_LABEL=(); ITEM_DETAIL=(); ITEM_ON=(); ITEM_PRESENT=(); ITEM_UNAVAILABLE=()
 for row in "${ITEMS[@]}"; do
     IFS='|' read -r cat key label detail <<<"$row"
     for ((c=0; c<${#CATS[@]}; c++)); do [[ "${CATS[c]}" != "$cat" ]] || break; done
     ITEM_CAT+=("$c"); ITEM_KEY+=("$key"); ITEM_LABEL+=("$label"); ITEM_DETAIL+=("$detail")
-    ITEM_ON+=(0); ITEM_PRESENT+=(0)
+    ITEM_ON+=(0); ITEM_PRESENT+=(0); ITEM_UNAVAILABLE+=(0)
 done
 N=${#ITEM_KEY[@]}
 
@@ -121,6 +127,10 @@ for ((i=0; i<N; i++)); do
             ((NODE_OK)) || ITEM_DETAIL[i]="${ITEM_DETAIL[i]}; installs Node.js to build it"
             ;;
         font) font_present && present=1 ;;
+        ubuntufont)
+            if ubuntu_font_present; then present=1 unavailable="installed and set already"
+            elif ubuntu_font_installed; then ITEM_DETAIL[i]="font already here; sets GNOME's interface, document and window-title font to it"; fi
+            ;;
         corners) corners_present && present=1 ;;
         ghostty) have_any ghostty && ITEM_DETAIL[i]="already installed; makes it the default terminal" ;;
         dock) dock_present && ITEM_DETAIL[i]="already here; puts it on the left, hiding when windows need the room" ;;
@@ -141,6 +151,8 @@ for ((i=0; i<N; i++)); do
     if ((present)); then
         ITEM_PRESENT[i]=1
         ITEM_DETAIL[i]="${unavailable:-already installed}"
+        # Nothing it could do here, whatever was picked last time.
+        [[ "${ITEM_KEY[i]}" != tilers && "$unavailable" != not\ built* ]] || ITEM_UNAVAILABLE[i]=1
     fi
 done
 
@@ -151,7 +163,7 @@ needs_root() {
     ((ITEM_ON[i])) || return 1
     case "${ITEM_KEY[i]}" in
         ondara) ((NODE_OK == 0)) ;;
-        themes|font|corners|tilers) return 1 ;;
+        themes|font|ubuntufont|corners|tilers) return 1 ;;
         ghostty|chromium) return 0 ;;
         dock) ! dock_present ;;
         *) ((ITEM_PRESENT[i] == 0)) ;;
@@ -189,6 +201,28 @@ set_category() {
     done
     ((on && n == 0)) || return 0
     for ((i=0; i<N; i++)); do ((ITEM_CAT[i] != c)) || ITEM_ON[i]=1; done
+}
+
+# What you picked the last time you installed from the menu: one "key=1" or
+# "key=0" line per item. An item it doesn't list (one added since) keeps its
+# default, and one with nothing it could do here stays off.
+CHOICES="${XDG_STATE_HOME:-$HOME/.local/state}/ondara/choices"
+CHOICES_LOADED=0
+load_choices() {
+    local key on i
+    [[ -r "$CHOICES" ]] || return 0
+    while IFS='=' read -r key on; do
+        [[ "$on" == 0 || "$on" == 1 ]] || continue
+        i="$(item_index "$key")" || continue
+        ((ITEM_UNAVAILABLE[i])) && ITEM_ON[i]=0 || ITEM_ON[i]=$on
+        CHOICES_LOADED=1
+    done < "$CHOICES"
+}
+
+save_choices() {
+    local i
+    mkdir -p "$(dirname "$CHOICES")" || return 0
+    for ((i=0; i<N; i++)); do printf '%s=%s\n' "${ITEM_KEY[i]}" "${ITEM_ON[i]}"; done > "$CHOICES" || true
 }
 
 # What the flags take out of a selection.
@@ -242,7 +276,9 @@ banner() {
     if [[ "${1:-}" == compact ]]; then printf '\n'; else logo; fi
     printf '  %sInstall Ondara %s%s\n\n' "$BOLD" "$ONDARA_VERSION" "$RESET"
     printf '  %sSystem%s    %s\n' "$DIM" "$RESET" "$SYSTEM_LINE"
-    printf '  %sSelected%s  %s of %s items\n\n' "$DIM" "$RESET" "$(selected_count)" "$N"
+    printf '  %sSelected%s  %s of %s items' "$DIM" "$RESET" "$(selected_count)" "$N"
+    ((CHOICES_LOADED == 0)) || printf '  %s(started from your last picks)%s' "$DIM" "$RESET"
+    printf '\n\n'
 }
 
 draw_main() {
@@ -372,20 +408,25 @@ restart_hint() {
 
 # The review's rows, one "field<TAB>value" each, in REVIEW_FIELDS.
 review_fields() {
-    local c i width names present=() defaults=() off=0
+    local c i width names picked present=() defaults=() off=0
     width=$(($(term_cols) - 22)); ((width <= 64)) || width=64; ((width >= 30)) || width=30
     REVIEW_FIELDS=()
     for ((c=0; c<${#CATS[@]}; c++)); do
-        names=()
+        names=() picked=0
         for ((i=0; i<N; i++)); do
             ((ITEM_CAT[i] == c)) || continue
-            if ((ITEM_ON[i])); then names+=("${ITEM_LABEL[i]}"); else off=$((off+1)); fi
+            if ((ITEM_ON[i] == 0)); then off=$((off+1)); continue; fi
+            picked=1
+            # Picked (last time, say) but installed already: nothing to do but the
+            # square corners, which set themselves up again.
+            if ((ITEM_PRESENT[i] == 0)) || [[ "${ITEM_KEY[i]}" == corners ]]; then names+=("${ITEM_LABEL[i]}"); fi
         done
         ((${#names[@]} == 0)) || REVIEW_FIELDS+=("${CATS[c]}${TAB}$(wrap_list "$width" "${names[@]}")")
-        # What is here already in a category you picked, and so left off.
-        if ((${#names[@]})); then
+        # What is here already in a category you picked.
+        if ((picked)); then
             for ((i=0; i<N; i++)); do
-                ((ITEM_CAT[i] != c || ITEM_ON[i] || ITEM_PRESENT[i] == 0)) || [[ "${ITEM_KEY[i]}" == tilers || "${ITEM_DETAIL[i]}" == not\ built* ]] || present+=("${ITEM_LABEL[i]}")
+                ((ITEM_CAT[i] != c || ITEM_PRESENT[i] == 0)) || [[ "${ITEM_KEY[i]}" == tilers || "${ITEM_DETAIL[i]}" == not\ built* ]] ||
+                    { ((ITEM_ON[i])) && [[ "${ITEM_KEY[i]}" == corners ]]; } || present+=("${ITEM_LABEL[i]}")
             done
         fi
     done
@@ -492,6 +533,8 @@ install_selected() {
     ! item_on themes || run "Themes and wallpapers" themes_setup || true
     ! item_on corners || run "Square window corners" corners_setup || true
     ! item_on tilers || run "Turning off other tilers" disable_tilers || true
+    # After the themes, which put GNOME's own fonts back from older versions.
+    if item_on ubuntufont && ! item_present ubuntufont; then run "Ubuntu Sans as GNOME's font" ubuntu_font_setup || true; fi
 }
 
 finish() {
@@ -537,12 +580,14 @@ else
     [[ -t 0 && -t 1 ]] || die "run this in a terminal, or pass --yes or --only."
     trap 'printf "\033[?25h"' EXIT
     set_category 0 1
+    load_choices
     apply_flags
     while :; do
         main_menu || { clear_screen; printf '\n  Nothing changed.\n\n'; exit 0; }
         if (($(selected_count) == 0)); then continue; fi
         review && break
     done
+    ((SKIP_APPS)) || save_choices
     clear_screen; logo
     printf '  Setting up Ondara...\n\n'
 fi

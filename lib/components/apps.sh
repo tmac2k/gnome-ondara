@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Software from the distribution's packages (terminal apps, editors,
-# browsers), Ghostty and Starship where they aren't packaged, the Nerd Font,
+# browsers), Ghostty and Starship where they aren't packaged, the Nerd Font
+# and the opt-in Ubuntu Sans font,
 # Ghostty as the default terminal, and Ondara's themes and wallpapers.
 # Each install_* or *_setup function is one installer step: it prints to the
 # log and returns its own failures (see step in lib/tui.sh).
@@ -100,6 +101,57 @@ with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as archive:
 PY
     fc-cache -f "$NERDFONT_DIR" >/dev/null 2>&1 || true
     echo "Installed JetBrainsMono Nerd Font to $NERDFONT_DIR"
+}
+
+# ---- Ubuntu Sans font (opt-in) ----
+# Canonical's Ubuntu Sans, the font Ubuntu itself uses, for GNOME's interface,
+# document and window-title fonts. The places that use the Nerd Font (Ghostty,
+# the top bar, the Super menu) and GNOME's monospace font keep theirs. Debian
+# packages it only in non-free, so it comes from Canonical's GitHub release,
+# into ~/.local/share/fonts like the Nerd Font.
+UBUNTUFONT_URL=https://github.com/canonical/Ubuntu-Sans-fonts/releases/download/v1.006/UbuntuSans-fonts-1.006.zip
+UBUNTUFONT_SHA256=20aa7af47beaa6d64327782f7bf60df375edeedbdee2fe407e0bf9721890fb83
+UBUNTUFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-ubuntu-sans"
+
+ubuntu_font_installed() { fc-list 2>/dev/null | grep -q 'Ubuntu Sans'; }
+
+# Installed, and GNOME's fonts set to it already.
+ubuntu_font_present() {
+    ubuntu_font_installed || return 1
+    [[ "$(gsettings get org.gnome.desktop.interface font-name 2>/dev/null)" == "'Ubuntu Sans "* ]] &&
+        [[ "$(gsettings get org.gnome.desktop.interface document-font-name 2>/dev/null)" == "'Ubuntu Sans "* ]] &&
+        [[ "$(gsettings get org.gnome.desktop.wm.preferences titlebar-font 2>/dev/null)" == "'Ubuntu Sans "* ]]
+}
+
+install_ubuntu_font() {
+    python3 - "$UBUNTUFONT_URL" "$UBUNTUFONT_SHA256" "$UBUNTUFONT_DIR" <<'PY' || return 1
+import hashlib, io, os, sys, urllib.request, zipfile
+url, sha, dest = sys.argv[1:]
+data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "ondara-install"}), timeout=120).read()
+if hashlib.sha256(data).hexdigest() != sha:
+    sys.exit("Ubuntu Sans: checksum mismatch")
+os.makedirs(dest, exist_ok=True)
+# The two variable fonts (upright and italic) carry every weight and width.
+with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    for member in archive.namelist():
+        parts = member.split("/")
+        name = parts[-1]
+        if "__MACOSX" in parts or name.startswith("."):
+            continue
+        if (len(parts) > 1 and parts[-2] == "variable" and name.endswith(".ttf")) or name == "LICENCE.txt":
+            with open(os.path.join(dest, name), "wb") as out:
+                out.write(archive.read(member))
+PY
+    fc-cache -f "$UBUNTUFONT_DIR" >/dev/null 2>&1 || true
+    echo "Installed Ubuntu Sans to $UBUNTUFONT_DIR"
+}
+
+# The font, if it isn't here, then GNOME's interface, document and titlebar
+# fonts set to it (recorded, so uninstall.sh puts back what you had).
+ubuntu_font_setup() {
+    if ! ubuntu_font_installed; then install_ubuntu_font || return 1; fi
+    ubuntu_font_installed || { echo "Ubuntu Sans is still missing after installing it"; return 1; }
+    python3 app-themes/apply.py --defaults ubuntu-font
 }
 
 # ---- Default terminal and browser, system-wide ----
