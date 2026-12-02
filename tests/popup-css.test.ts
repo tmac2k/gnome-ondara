@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
 import {allPalettes, paletteById} from '../src/core/menu/palette.js';
-import {popupCss} from '../src/core/menu/popup-css.js';
+import {panelCss, popupCss} from '../src/core/menu/popup-css.js';
 
 describe('popupCss', () => {
     it('uses the theme background and accent, not GNOME\'s', () => {
@@ -28,5 +28,17 @@ describe('popupCss', () => {
     it('puts dark text on a light accent', () => {
         const p = paletteById('hackerman')!;
         expect(popupCss(p)).toContain(`color: ${p.colors.background} !important;\n  background-color: ${p.colors.accent}`);
+    });
+});
+
+describe('panelCss', () => {
+    it('gives a light theme\'s top bar the theme background', () => {
+        const p = paletteById('rose-pine')!;
+        expect(panelCss(p)).toBe(`#panel.ondara-light-panel {\n  background-color: ${p.colors.background};\n}\n`);
+    });
+
+    it('leaves a dark theme\'s top bar to GNOME', () => {
+        for (const p of allPalettes().filter(x => x.mode !== 'light'))
+            expect(panelCss(p)).toBe('');
     });
 });

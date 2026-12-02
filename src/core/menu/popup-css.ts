@@ -6,6 +6,18 @@
 
 import {luminance, mix, type Palette} from './palette.js';
 
+/**
+ * The light top bar's background, for the class src/ui/panel-style.ts puts on
+ * the panel. It has to be a stylesheet rule: GNOME clears the panel's inline
+ * style when its startup animation ends, which would leave the dark text of a
+ * light theme on GNOME's black bar.
+ */
+export function panelCss(p: Palette): string {
+    if (p.mode !== 'light')
+        return '';
+    return `#panel.ondara-light-panel {\n  background-color: ${p.colors.background};\n}\n`;
+}
+
 export function popupCss(p: Palette): string {
     const c = p.colors;
     const bg = c.background;

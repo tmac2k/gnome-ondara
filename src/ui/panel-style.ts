@@ -7,7 +7,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type {Palette} from '../core/menu/palette.js';
-import {popupCss} from '../core/menu/popup-css.js';
+import {panelCss, popupCss} from '../core/menu/popup-css.js';
 
 const LIGHT = 'ondara-light-panel';
 const POPUP = 'ondara-popup';
@@ -65,7 +65,7 @@ export class PanelStyle {
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._signals = [];
-        this._set(null);
+        this._set(false);
         this._popups(null);
         this._loadSheet(null);
     }
@@ -76,8 +76,8 @@ export class PanelStyle {
             return;
         const p = this._palette();
         const light = p?.mode === 'light' && !this._overview && !Main.sessionMode.isLocked;
-        this._set(light ? p : null);
-        this._loadSheet(p ? popupCss(p) : null);
+        this._set(light);
+        this._loadSheet(p ? popupCss(p) + panelCss(p) : null);
         this._popups(p);
     }
 
@@ -143,15 +143,12 @@ export class PanelStyle {
         }
     }
 
-    private _set(p: Palette | null): void {
-        const panel = Main.panel;
-        if (p) {
-            panel.add_style_class_name(LIGHT);
-            panel.set_style(`background-color: ${p.colors.background};`);
-        } else {
-            panel.remove_style_class_name(LIGHT);
-            panel.set_style(null);
-        }
+    /** The light bar is a class only; its background is in the generated sheet (see panelCss). */
+    private _set(light: boolean): void {
+        if (light)
+            Main.panel.add_style_class_name(LIGHT);
+        else
+            Main.panel.remove_style_class_name(LIGHT);
     }
 
     private _connect(obj: object, signal: string, cb: () => void): void {

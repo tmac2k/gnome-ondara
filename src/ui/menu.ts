@@ -193,13 +193,17 @@ export class SuperMenu {
             this.close();
             return Clutter.EVENT_STOP;
         };
+        // Actors have no 'touch-begin-event' signal: touches all arrive on
+        // 'touch-event', and only the one that starts a touch counts as a press.
+        const onTouch = (handler: () => boolean) => (_actor: Clutter.Actor, event: Clutter.Event) =>
+            event.type() === Clutter.EventType.TOUCH_BEGIN ? handler() : Clutter.EVENT_PROPAGATE;
         this._backdrop.connect('button-press-event', dismiss);
-        this._backdrop.connect('touch-begin-event', dismiss);
+        this._backdrop.connect('touch-event', onTouch(dismiss));
         Main.layoutManager.uiGroup.add_child(this._backdrop);
 
         this._frame = vbox({name: 'ondara-menu', style_class: 'ondara-menu', reactive: true});
         this._frame.connect('button-press-event', () => Clutter.EVENT_STOP);
-        this._frame.connect('touch-begin-event', () => Clutter.EVENT_STOP);
+        this._frame.connect('touch-event', onTouch(() => Clutter.EVENT_STOP));
         this._inner = vbox({style_class: 'ondara-menu-inner', x_expand: true});
         this._frame.add_child(this._inner);
         this._backdrop.add_child(this._frame);
