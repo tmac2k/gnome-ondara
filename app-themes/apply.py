@@ -129,7 +129,7 @@ def btop(theme):
     reload_signal("btop", (1, 3))
 
 
-# Ondara's Ghostty opacity (Kadomo's), and earlier Ondara defaults it replaces.
+# Ondara's Ghostty opacity, and earlier Ondara defaults it replaces.
 GHOSTTY_OPACITY = "0.75"
 OLD_GHOSTTY_OPACITIES = {"0.985", "0.85"}
 
@@ -172,7 +172,7 @@ fi
 
 
 def starship_hook():
-    # Appended last so it wins over an earlier STARSHIP_CONFIG (such as Obuntu's).
+    # Appended last so it wins over an earlier STARSHIP_CONFIG.
     # Starship rereads its config at every prompt, so new colors need no reload.
     bashrc = Path.home() / ".bashrc"
     text = read(bashrc)

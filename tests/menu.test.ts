@@ -197,7 +197,7 @@ describe('catalog and model', () => {
 });
 
 describe('palettes', () => {
-    it('ships the twelve Kadomo themes and Solaris - Light', () => {
+    it('ships the bundled themes', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
             'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'glacier', 'gruvbox', 'hackerman',
             'night-shift', 'rose-pine', 'solaris-dark', 'solaris-light', 'tmac2k', 'white',

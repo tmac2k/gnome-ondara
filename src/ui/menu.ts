@@ -1,7 +1,6 @@
 // The Super menu panel (Super+Space): a keyboard-first launcher and command
-// menu after Kadomo Menu. Type to search everything, or walk the categories
-// with the arrow keys. Geometry follows Kadomo's "kadomo" theme (Kadomo Dark's
-// layout with square corners); colors come from the current Kadomo theme.
+// menu. Type to search everything, or walk the categories with the arrow
+// keys. Corners are square; colors come from the current theme.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -14,7 +13,7 @@ import {Catalog, MenuModel, type Effect, type MenuItem, type Row} from '../core/
 import {menuColors, withAlpha, type MenuColors, type Palette} from '../core/menu/palette.js';
 import type {UsageData} from '../core/menu/usage.js';
 
-/** Kadomo Dark's [geometry] and [font], with the kadomo template's square corners. */
+/** The menu's geometry and font. */
 const G = {
     width: 420,
     keysWidth: 600,

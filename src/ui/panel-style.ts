@@ -1,4 +1,4 @@
-// A light Kadomo theme gets a light top bar: the theme's background behind dark
+// A light theme gets a light top bar: the theme's background behind dark
 // text. The overview and the lock screen keep GNOME's own see-through bar.
 
 import Gio from 'gi://Gio';

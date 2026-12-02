@@ -29,7 +29,7 @@ export class FocusBorder {
     private _themeAccent: () => string | null;
     private _active = true;
 
-    /** `themeAccent` gives the Kadomo theme's accent, or null when no theme is chosen. */
+    /** `themeAccent` gives the theme's accent, or null when no theme is chosen. */
     constructor(config: Config, themeAccent: () => string | null = () => null) {
         this._config = config;
         this._themeAccent = themeAccent;

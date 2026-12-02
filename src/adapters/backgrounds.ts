@@ -21,7 +21,7 @@ export function backgroundsDir(themeId: string): string {
     return GLib.build_filenamev([GLib.get_user_data_dir(), 'ondara', 'backgrounds', themeId]);
 }
 
-/** A theme's installed wallpapers, in name order (Kadomo numbers them 0-, 1-, …). */
+/** A theme's installed wallpapers, in name order (they are numbered 0-, 1-, …). */
 export function listBackgrounds(themeId: string): string[] {
     const dir = Gio.File.new_for_path(backgroundsDir(themeId));
     const names: string[] = [];

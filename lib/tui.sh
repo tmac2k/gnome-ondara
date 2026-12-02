@@ -2,7 +2,7 @@
 # Terminal UI for Ondara's install.sh and uninstall.sh: colors, the logo, keys,
 # buttons, a Field/Value table, and steps that each end in one ✓ or ✗ line
 # while their output goes to a log. Plain Bash and ANSI escapes, nothing to
-# install. Ported from Kadomo's lib/tui.sh.
+# install.
 #
 # Without a terminal (or with NO_COLOR, or TERM=dumb) there are no colors and
 # no live output under a step, and nothing here runs a command other than

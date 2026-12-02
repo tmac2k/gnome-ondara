@@ -1,8 +1,7 @@
-// Kadomo palettes (pure). Fills in the colors a theme leaves out the same way
-// Kadomo's theme manager does (kadomo-theme-manager/lib/palette.awk), and maps
+// Theme palettes (pure). Fills in the colors a theme leaves out, and maps
 // a palette onto the menu, the focus border, and GNOME's own settings.
 
-import {KADOMO_THEMES, type RawTheme} from './themes-data.js';
+import {BASE_THEMES, type RawTheme} from './themes-data.js';
 import {ONDARA_THEMES} from './ondara-themes.js';
 
 export type Mode = 'dark' | 'light';
@@ -17,7 +16,7 @@ export interface Palette {
     border: string[];
 }
 
-/** The menu's color slots (Kadomo's themed/kadomo-menu.toml.tpl). */
+/** The menu's color slots. */
 export interface MenuColors {
     background: string;
     foreground: string;
@@ -192,7 +191,7 @@ export function fillPalette(raw: RawTheme): Palette {
     };
 }
 
-const BUNDLED = new Map([...KADOMO_THEMES, ...ONDARA_THEMES].map(t => [t.id, fillPalette(t)]));
+const BUNDLED = new Map([...BASE_THEMES, ...ONDARA_THEMES].map(t => [t.id, fillPalette(t)]));
 /** Themes imported at runtime (Omarchy's), by id. Never shadow a bundled theme. */
 let IMPORTED = new Map<string, Palette>();
 
@@ -224,7 +223,7 @@ export function paletteById(id: string): Palette | null {
     return BUNDLED.get(id) ?? IMPORTED.get(id) ?? null;
 }
 
-/** The menu's colors for a palette (themed/kadomo-menu.toml.tpl). */
+/** The menu's colors for a palette. */
 export function menuColors(p: Palette): MenuColors {
     const c = p.colors;
     return {

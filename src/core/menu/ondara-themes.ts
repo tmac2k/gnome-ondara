@@ -1,5 +1,4 @@
-// Themes Ondara ships beyond Kadomo's (themes-data.ts is regenerated from
-// Kadomo, so these live here). Same colors.toml keys; palette.ts fills in the rest.
+// More bundled themes, alongside themes-data.ts. Same colors.toml keys; palette.ts fills in the rest.
 
 import type {RawTheme} from './themes-data.js';
 

@@ -1,5 +1,4 @@
-// Kadomo themes on GNOME. One theme restyles everything at once, like Kadomo's
-// theme-set: the Super menu, Ondara's focus border and workspace numbers, and
+// Ondara themes on GNOME. One theme restyles everything at once: the Super menu, Ondara's focus border and workspace numbers, and
 // GNOME's light/dark style, accent color, folder icons, and wallpaper. Each theme remembers its own wallpaper (see backgrounds.ts); a
 // theme without one gives the desktop its background color.
 
@@ -180,7 +179,7 @@ export class ThemeService {
         return id ? paletteById(id) : null;
     }
 
-    /** The theme the menu uses: the chosen one, else Kadomo's default (tmac2k). */
+    /** The theme the menu uses: the chosen one, else the default (tmac2k). */
     get current(): Palette {
         return this.chosen ?? paletteById(DEFAULT_THEME)!;
     }

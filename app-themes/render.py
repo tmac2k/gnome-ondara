@@ -1,4 +1,4 @@
-"""Render the KAdomo app templates (from Obuntu's Linux port) for one filled Ondara palette.
+"""Render the app templates for one filled Ondara palette.
 
 Shared by scripts/build-app-themes.py (the bundled themes, at build time) and
 apply.py (themes imported from Omarchy, when they are picked).
@@ -30,7 +30,7 @@ def contrast(a, b):
 
 def readable(c, bg, ratio):
     # c itself when it reads well enough on bg; else c blended in 5% steps toward
-    # black (light bg) or white (dark bg) until it does (Obuntu's render.awk).
+    # black (light bg) or white (dark bg) until it does.
     if contrast(c, bg) >= ratio:
         return c
     toward = "#000000" if luminance(bg) > 0.18 else "#ffffff"

@@ -77,7 +77,7 @@ class WorkspaceBarButton extends PanelMenu.Button {
             });
             if (i === active && overviewVisible)
                 button.add_style_pseudo_class('checked');
-            // A Kadomo theme fills the active number's square with its accent.
+            // A theme fills the active number's square with its accent.
             if (i === active && accent)
                 button.set_style(`background-color: ${accent}; color: ${textOn(accent)};`);
             button.connect('clicked', () => {

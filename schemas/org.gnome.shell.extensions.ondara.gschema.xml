@@ -99,7 +99,7 @@
     <key name="border-color" type="s">
       <default>'theme'</default>
       <summary>Focus border color: 'theme', 'accent' or a CSS color</summary>
-      <description>'theme' uses the Kadomo theme's accent, or GNOME's accent color when no theme is chosen.</description>
+      <description>'theme' uses the Ondara theme's accent, or GNOME's accent color when no theme is chosen.</description>
     </key>
     <key name="border-radius" type="i">
       <range min="0" max="50"/>
@@ -174,10 +174,10 @@
       <description>Each rule: {"app": regex, "title": regex, "action": "float"|"tile", "width": "0.5"|"800px"}.</description>
     </key>
 
-    <!-- Super menu and Kadomo themes -->
+    <!-- Super menu and themes -->
     <key name="theme" type="s">
       <default>''</default>
-      <summary>Kadomo theme (folder name, e.g. 'tmac2k'); empty until one is picked</summary>
+      <summary>Ondara theme (folder name, e.g. 'tmac2k'); empty until one is picked</summary>
       <description>Styles the Super menu, focus border, workspace numbers, and supported apps. Picking a theme also sets GNOME's style, accent color and wallpaper.</description>
     </key>
     <key name="theme-backgrounds" type="a{ss}">

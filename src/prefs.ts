@@ -212,7 +212,7 @@ function layoutPage(settings: Gio.Settings): Adw.PreferencesPage {
 function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({title: 'Appearance', icon_name: 'preferences-desktop-appearance-symbolic'});
 
-    // Kadomo themes: the same list as the Super menu's Appearance › Themes.
+    // Themes: the same list as the Super menu's Appearance › Themes.
     const themes = group('Themes', 'Styles the Super menu, focus border, workspace numbers, and supported apps.');
     loadImportedThemes();
     const palettes = allPalettes();
@@ -244,7 +244,7 @@ function appearancePage(settings: Gio.Settings): Adw.PreferencesPage {
     const border = group('Focus border');
     border.add(spinRow(settings, 'border-width', 'Width', 0, 20, 1, '0 turns the border off'));
 
-    const accent = new Adw.SwitchRow({title: 'Use theme color', subtitle: "The Kadomo theme's accent, or GNOME's accent color when no theme is chosen"});
+    const accent = new Adw.SwitchRow({title: 'Use theme color', subtitle: "The theme's accent, or GNOME's accent color when no theme is chosen"});
     const colorRow = new Adw.ActionRow({title: 'Color'});
     const dialog = new Gtk.ColorDialog({with_alpha: true});
     const colorButton = new Gtk.ColorDialogButton({dialog, valign: Gtk.Align.CENTER});

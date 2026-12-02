@@ -1,4 +1,4 @@
-// Menu usage history (pure), as in Kadomo Menu's Usage.swift: how often and
+// Menu usage history (pure): how often and
 // how recently each item ran, which item was picked for a query, and favorites.
 
 import {fold} from './search.js';

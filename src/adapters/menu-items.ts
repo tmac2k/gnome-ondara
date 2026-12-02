@@ -1,4 +1,4 @@
-// What the Super menu lists: Kadomo Menu's structure on GNOME. Home holds
+// What the Super menu lists. Home holds
 // Apps, Appearance (Themes, Backgrounds), Windows (Scrolling or Floating mode), Keybinds,
 // About, and System (with GNOME Settings panels).
 
@@ -38,7 +38,7 @@ function home(): MenuItem[] {
     return [
         category(Categories.apps, 'Apps', 'view-app-grid-symbolic', 0, ROOT, ['programs', 'applications']),
         category(Categories.appearance, 'Appearance', 'preferences-desktop-appearance-symbolic', 1, ROOT, ['theme', 'look', 'wallpaper']),
-        category(Categories.themes, 'Themes', 'applications-graphics-symbolic', 0, Categories.appearance, ['theme', 'colors', 'kadomo']),
+        category(Categories.themes, 'Themes', 'applications-graphics-symbolic', 0, Categories.appearance, ['theme', 'colors']),
         category(Categories.backgrounds, 'Backgrounds', 'preferences-desktop-wallpaper-symbolic', 1, Categories.appearance, ['wallpaper', 'background', 'desktop']),
         category(Categories.windows, 'Windows', 'view-grid-symbolic', 2, ROOT, ['tiling', 'floating', 'mode', 'columns', 'ondara']),
         category(Categories.keybinds, 'Keybinds', 'input-keyboard-symbolic', 3, ROOT, ['shortcuts', 'keys', 'help']),

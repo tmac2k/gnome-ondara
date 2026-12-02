@@ -73,6 +73,9 @@ done
 ((EUID != 0)) || die "run this as your own user, not with sudo."
 command -v gsettings >/dev/null || die "Ondara is a GNOME Shell extension, and GNOME isn't here (no gsettings)."
 command -v python3 >/dev/null || die "Ondara needs python3."
+if paperwm="$(paperwm_enabled)"; then
+    die "Ondara can't be installed while PaperWM is running. Turn it off (gnome-extensions disable $paperwm) and run ./install.sh again."
+fi
 
 # --- the items -----------------------------------------------------------------
 

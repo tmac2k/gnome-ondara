@@ -190,7 +190,7 @@ export function moveTuck(strip: Strip, dir: Direction, opts: TuckOptions = {}): 
     return true;
 }
 
-/** Super+Shift+Left/Right in swap mode: swap whole columns (PaperWM style). */
+/** Super+Shift+Left/Right in swap mode: swap whole columns, with no tucking. */
 export function moveSwap(strip: Strip, dir: Direction): boolean {
     const c = strip.focusedCol;
     const ni = dir === 'left' ? c - 1 : c + 1;

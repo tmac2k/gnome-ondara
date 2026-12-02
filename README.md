@@ -3,7 +3,7 @@
 A scrollable-tiling window manager for GNOME Shell. Each workspace holds an
 endless horizontal strip of columns, a column can hold several stacked
 ("tucked") windows, and the keyboard drives everything. It works the way
-PaperWM and niri do, inside stock GNOME (46–50, Wayland first).
+niri does, inside stock GNOME (46–50, Wayland first).
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product spec.
 
@@ -53,8 +53,7 @@ Open the Super menu with **Super+Space** and choose **Appearance → Themes**.
 The swatches show each palette. Press Enter or click a theme to apply it to
 the menu, focus border, workspace numbers, and supported apps.
 
-Ondara includes KAdomo's app color mappings from the Obuntu Linux port.
-It sets the colors for btop, Ghostty, Vim, Neovim, and VS Code. htop uses
+Ondara sets the colors for btop, Ghostty, Vim, Neovim, and VS Code. htop uses
 the selected terminal palette in Ghostty, the default GNOME Terminal or
 Ptyxis profile, and VS Code's integrated terminal. VS Code uses its
 `code` command to install a bundled color-theme extension. Vim picks up
@@ -308,11 +307,12 @@ change your real session. To follow the logs, run `journalctl -f -o cat /usr/bin
 
 Other tiling extensions fight Ondara over windows and Super+arrow keys.
 `./install.sh` disables any it finds enabled and prints how to turn
-each back on: **Tiling Assistant** (on by default on Ubuntu), PaperWM, Forge,
+each back on: **Tiling Assistant** (on by default on Ubuntu), Forge,
 Pop Shell, Tiling Shell and gTile. To leave them alone, run
 `./install.sh --keep-other-tilers`. Ondara warns
-you if one of them is still enabled, and won't start at all while PaperWM is
-enabled.
+you if one of them is still enabled. Ondara can't be installed or run while
+PaperWM is running: `./install.sh` stops, and the extension stays inactive,
+until you turn PaperWM off.
 
 On enable, Ondara does four things to GNOME's settings:
 

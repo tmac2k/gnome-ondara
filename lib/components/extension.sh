@@ -90,13 +90,24 @@ install_ondara() {
 CONFLICTING=(
     tiling-assistant@ubuntu.com
     tiling-assistant@leleat-on-github
-    paperwm@paperwm.github.com
-    paperwm@hedning:matrix.org
     forge@jmmaranan.com
     pop-shell@system76.com
     tilingshell@ferrarodomenico.com
     gTile@vibou
 )
+
+# Ondara can't run alongside PaperWM, so install.sh stops while it is on.
+PAPERWM_UUIDS=(paperwm@paperwm.github.com paperwm@hedning:matrix.org)
+
+# The PaperWM extension that is on now, if any.
+paperwm_enabled() {
+    local enabled uuid
+    enabled=$(gnome-extensions list --enabled 2>/dev/null || true)
+    for uuid in "${PAPERWM_UUIDS[@]}"; do
+        if grep -qxF "$uuid" <<< "$enabled"; then echo "$uuid"; return 0; fi
+    done
+    return 1
+}
 
 # The conflicting extensions that are on now, one per line.
 conflicts_enabled() {

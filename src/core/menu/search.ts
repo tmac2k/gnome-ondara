@@ -1,4 +1,4 @@
-// Menu search (pure), ported from Kadomo Menu's Search.swift. Ranking puts
+// Menu search (pure). Ranking puts
 // exact names first, then prefixes, word starts ("code" -> Visual Studio Code),
 // initials ("vsc"), keywords and aliases, substrings, and fuzzy matches. Usage
 // boosts reorder results inside a kind of match, never across kinds.

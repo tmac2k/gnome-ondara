@@ -140,7 +140,7 @@ export class TilingManager {
     enable(): void {
         if (PAPERWM_UUIDS.some(isExtensionActive)) {
             Main.notify('Ondara is inactive',
-                'PaperWM is enabled. Ondara and PaperWM cannot run at the same time; disable PaperWM and re-enable Ondara.');
+                "Ondara can't run while PaperWM is running. Turn PaperWM off, then turn Ondara back on.");
             return;
         }
         this._enabled = true;

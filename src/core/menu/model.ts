@@ -1,5 +1,4 @@
-// The menu's catalog and navigation state (pure), after Kadomo Menu's
-// Catalog.swift and LauncherModel.swift. The UI feeds keys in and gets rows
+// The menu's catalog and navigation state (pure). The UI feeds keys in and gets rows
 // and effects back; nothing here touches GNOME.
 
 import {SearchIndex, type Searchable} from './search.js';
@@ -187,7 +186,7 @@ export class Catalog {
     }
 }
 
-/** Search prefixes that scope a query to one category (Kadomo's "@" and "!"). */
+/** Search prefixes that scope a query to one category ("@" and "!"). */
 export const PREFIXES: Record<string, string> = {
     '@': Categories.apps,
     '!': Categories.system,

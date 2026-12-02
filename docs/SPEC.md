@@ -7,7 +7,7 @@
 
 ## 1. Background and goals
 
-GNOME's window management is float-first with half-screen snapping. Tiling users either leave GNOME (Hyprland, Sway, niri) or bolt on extensions that fight the shell. Ondara brings the **scrolling-columns** model (PaperWM, niri, Omarchy's Hyprland scrolling setup, OmniWM on macOS) to stock GNOME, without giving up GNOME's shell, settings, accessibility, and app ecosystem.
+GNOME's window management is float-first with half-screen snapping. Tiling users either leave GNOME (Hyprland, Sway, niri) or bolt on extensions that fight the shell. Ondara brings the **scrolling-columns** model (niri, Omarchy's Hyprland scrolling setup, OmniWM on macOS) to stock GNOME, without giving up GNOME's shell, settings, accessibility, and app ecosystem.
 
 ### Goals
 1. **Scrolling layout:** every workspace is a horizontal strip of columns that can be wider than the monitor. The viewport scrolls to keep the focused window visible.
@@ -54,24 +54,24 @@ GNOME's window management is float-first with half-screen snapping. Tiling users
 - Columns are laid out left to right with a configurable **gap** (default 16 px) and **outer margin** (default 16 px).
 - Column width comes from a **preset** (default presets: 1/3, 1/2, 2/3, full) or a custom pixel/percentage value. A new column defaults to 1/2. This is configurable.
 - Tiles in a column split its height by weight. Default weights are equal.
-- **Scroll policy** (setting): `center-focused` | `minimal` (scroll only enough to bring the focused column fully into view, as in niri and PaperWM) | `center-on-overflow`. The default is `minimal`.
+- **Scroll policy** (setting): `center-focused` | `minimal` (scroll only enough to bring the focused column fully into view, as in niri) | `center-on-overflow`. The default is `minimal`.
 - **Center a single column** (setting `center-single-column`, default on): when a strip has exactly one column and it is narrower than the usable width, it is centered horizontally instead of sitting at the left margin. Once a second column exists, the normal scroll policy applies and columns lay out from the left.
 - When a window can't honor its assigned size (minimum size, terminal cell size hints), the layout centers it in its slot and does not reflow the strip.
 
 ### Focus border
-The focused tile always has a border drawn around it, Omarchy/Hyprland style. The defaults match the PaperWM setup on the development machine (a `.paperwm-selection` override in `~/.config/paperwm/user.css` plus `selection-border-size 3`):
+The focused tile always has a border drawn around it, Omarchy/Hyprland style. The defaults:
 
 | Property | Default | Notes |
 |---|---|---|
 | Width | 3 px | Setting `border-width`. 0 turns the border off. |
 | Color | GNOME accent color (`-st-accent-color`) | Follows Settings → Appearance → Accent color live. Setting `border-color` overrides it with a fixed color. |
-| Fill | Transparent | Only a line, with no tinted fill behind the window (unlike PaperWM's stock `tile-preview` look). |
+| Fill | Transparent | Only a line, with no tinted fill behind the window. |
 | Shadow | None | |
 | Corner radius | 0 px | Setting `border-radius`. Users with rounded libadwaita windows may want ~12 px so it hugs the corners. |
 | Placement | Just outside the window's **frame rect**, sitting in the gap | It never covers window content and never changes the window's size. The gap must be at least the border width. |
 
 Behavior:
-- **Exactly one** border per monitor: on the focused tile of the active strip. When focus is on another monitor, the border on this monitor's last-focused tile is shown dimmed (≈55% opacity, as PaperWM does), so you can see where focus will land.
+- **Exactly one** border per monitor: on the focused tile of the active strip. When focus is on another monitor, the border on this monitor's last-focused tile is shown dimmed (≈55% opacity), so you can see where focus will land.
 - The border **moves with the window** during scroll, move, tuck, and resize animations. It doesn't jump ahead of the window or lag behind it.
 - **Hidden** for floating windows (setting: show it), fullscreen windows, the maximized-column state (setting), in the Activities overview, and on the lock screen.
 - A single tile's border is drawn around that tile only, not the whole column.
@@ -140,7 +140,7 @@ So pressing Super+Shift+Left repeatedly walks a window through the layout: *own 
 
 **Super+Shift+Up / Down** reorder W inside its column. They never move a window between columns.
 
-**Swap-only alternative** (setting `move-mode: swap`): Super+Shift+Left/Right swap whole columns with no tucking, like PaperWM's default. This is for users who want that.
+**Swap-only alternative** (setting `move-mode: swap`): Super+Shift+Left/Right swap whole columns with no tucking. This is for users who want that.
 
 Focus stays on W through every move, and the viewport follows it.
 
@@ -273,7 +273,7 @@ Three independent settings, all on by default, all built on GNOME's real workspa
 
 ### 11.1 It has to be a GNOME Shell extension
 
-On GNOME Wayland, **Mutter is the compositor and the window manager in the same process.** There's no protocol that lets an outside program move or resize other apps' windows: GNOME doesn't implement wlr-foreign-toplevel or any layout protocols, and X11 tricks like xdotool and wmctrl don't work on Wayland. Every working tiling solution for GNOME (PaperWM, Forge, Pop Shell, Tiling Shell) is a **GNOME Shell extension** running inside `gnome-shell`. The only way to "work anywhere GNOME works" is an extension.
+On GNOME Wayland, **Mutter is the compositor and the window manager in the same process.** There's no protocol that lets an outside program move or resize other apps' windows: GNOME doesn't implement wlr-foreign-toplevel or any layout protocols, and X11 tricks like xdotool and wmctrl don't work on Wayland. Every working tiling solution for GNOME (Forge, Pop Shell, Tiling Shell) is a **GNOME Shell extension** running inside `gnome-shell`. The only way to "work anywhere GNOME works" is an extension.
 
 ### 11.2 Stack
 
@@ -322,7 +322,7 @@ The data flow goes one way: **Mutter event or keybinding → `core/ops` mutates 
 ### 12.1 Off-screen windows (highest risk, prove it in M0)
 Mutter's placement constraints (`constrain_partially_onscreen` and related) can pull windows back on-screen. A scrolling WM needs windows well outside the monitor. Approaches to test:
 - Move windows with `move_resize_frame(false, …)` (not a user op) and check that the positions hold on every target version.
-- Fall back to what PaperWM does: animate **Clutter clones or actor translations** during scrolling, and only give the real frame its final position at the end.
+- Fall back to animating **Clutter clones or actor translations** during scrolling, and only give the real frame its final position at the end.
 - Columns that are fully off-screen and stuck at the edge: hide their actor (`opacity 0` / clone) so they don't show at the monitor edge.
 - Check what multi-monitor setups do. A window that's "off-screen" to the right of monitor 1 is **on monitor 2**. Mutter will then assign it to that monitor, which changes which workspace or strip it belongs to and can show it there. This is the hardest multi-monitor problem. Possible fixes: clamp off-screen windows into a thin strip at the edge and hide them, or move them on the vertical axis away from neighboring monitors.
 
@@ -334,10 +334,10 @@ GNOME's default bindings (as of 46–50; check at runtime by scanning the schema
 - `Super+Alt+Left/Right`, `Ctrl+Alt+Left/Right`, `Super+Page_Up/Down` → workspace switching. Leave these alone. Ondara must not bind any of them, so GNOME's switcher keeps all its keys.
 - `Ctrl+Super+Left/Right` and `Ctrl+Shift+Super+Left/Right` → not bound in stock GNOME, but often added to `switch-to-workspace-*` / `move-to-workspace-*` by users (as on the development machine) or grabbed by tiling extensions. Ondara wants them on GNOME's workspace keys (§5.1), so it only clears them from *other* owners.
 - **Ubuntu's Tiling Assistant** (on by default on Ubuntu 23.10+) also grabs Super+arrows. It's installed on the development machine.
-- **PaperWM** (also installed on the development machine) binds Super+Minus, Super+Shift+Minus, Super+R, Super+F, and Super+arrows. You can't run both at once. Disable PaperWM while developing Ondara, or detect it and refuse to enable.
+- **PaperWM** binds Super+Minus, Super+Shift+Minus, Super+R, Super+F, and Super+arrows. The two can't run at once: `install.sh` stops while PaperWM is running, and Ondara stays inactive (with a notification) until it's turned off.
 - **Plus/Minus keys depend on the layout.** "Plus" is Shift+Equal on US layouts and its own key on others (for example, German). Bind the keysyms `equal`, `plus`, `KP_Add`, `minus`, and `KP_Subtract` rather than one accelerator. GNOME's magnifier uses Alt+Super+= / Alt+Super+- for zoom, so leave Alt combinations out.
 
-On `enable()`: save the user's current values, clear the conflicting ones, and register ours (everything in §4 except the workspace keys, which go to GNOME per §5.1) with `Main.wm.addKeybinding(..., Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, ...)`. On `disable()`: restore exactly what was saved. Save the backup to GSettings so a crash doesn't lose the user's bindings. Detect other tiling extensions (Tiling Assistant, Forge, PaperWM, Pop Shell, Tiling Shell) and warn in prefs or a notification instead of fighting them.
+On `enable()`: save the user's current values, clear the conflicting ones, and register ours (everything in §4 except the workspace keys, which go to GNOME per §5.1) with `Main.wm.addKeybinding(..., Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, ...)`. On `disable()`: restore exactly what was saved. Save the backup to GSettings so a crash doesn't lose the user's bindings. Detect other tiling extensions (Tiling Assistant, Forge, Pop Shell, Tiling Shell) and warn in prefs or a notification instead of fighting them.
 
 ### 12.3 Lock screen disables extensions
 GNOME calls `disable()` when locking and `enable()` when unlocking unless `metadata.json` declares `"session-modes": ["user", "unlock-dialog"]`. Without that, every lock means a full teardown and rebuild of the layout. Either declare it (and explain why in the EGO review notes) or make serialize/restore perfect. Do both.
@@ -379,7 +379,7 @@ Mutter and Shell APIs change in small ways every six months (for example, the ma
 - Explain why you need `unlock-dialog` if you declare it.
 
 ### 12.13 Drawing the focus border
-- **How it's built:** an `St.Widget` with a CSS border, inserted into `global.window_group` **directly above the focused window's `Meta.WindowActor`** in stacking order. Its position is bound to the actor so it moves with the window during Clutter animations. PaperWM does something similar, parenting its `.paperwm-selection` widget to its own window clones.
+- **How it's built:** an `St.Widget` with a CSS border, inserted into `global.window_group` **directly above the focused window's `Meta.WindowActor`** in stacking order. Its position is bound to the actor so it moves with the window during Clutter animations.
 - **Frame vs. actor geometry:** CSD windows have invisible shadow areas, so the actor is bigger than the visible window. Position the border from `get_frame_rect()`, converted into actor-relative coordinates, never from the actor's size (see §12.6).
 - **Stacking:** when another window, a dialog, or a floating window is above the focused tile, the border must stay underneath it. Re-stack on `restacked` and hide the border while a modal dialog of the tile is open, or draw it around the dialog.
 - **Accent color:** `-st-accent-color` and `St.Settings` accent support exist from GNOME **47**. On 46, fall back to a fixed blue default and the `border-color` setting.

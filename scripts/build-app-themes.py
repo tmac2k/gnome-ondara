@@ -1,4 +1,4 @@
-"""Render the KAdomo app templates (from Obuntu's Linux port) with Ondara's menu palettes."""
+"""Render the app templates with Ondara's menu palettes."""
 import json
 from pathlib import Path
 import shutil
