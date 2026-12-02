@@ -1,6 +1,6 @@
 // Kadomo themes on GNOME. One theme restyles everything at once, like Kadomo's
 // theme-set: the Super menu, Ondara's focus border and workspace numbers, and
-// GNOME's light/dark style, accent color, and wallpaper. Each theme remembers its own wallpaper (see backgrounds.ts); a
+// GNOME's light/dark style, accent color, folder icons, and wallpaper. Each theme remembers its own wallpaper (see backgrounds.ts); a
 // theme without one gives the desktop its background color.
 
 import Gio from 'gi://Gio';
@@ -11,6 +11,7 @@ import {githubRepoUrl, repoLabel} from '../core/github.js';
 import {DEFAULT_THEME, RENAMED_THEMES, importedPalettes, isImported, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
 import {chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './backgrounds.js';
 import {loadImportedThemes, readCatalog} from './imported-themes.js';
+import {applyFolderColors} from './folders.js';
 import {changeRemembered} from './originals.js';
 import type {SettingsAdapter} from './settings.js';
 import {ProgressPopup, type ProgressState} from '../ui/progress-popup.js';
@@ -553,6 +554,8 @@ export class ThemeService {
                 logError(e as Error, '[Ondara] accent color');
             }
         }
+        // Adwaita's folders are always blue: give them the theme's exact accent.
+        applyFolderColors(s, p.colors.accent);
     }
 
     private _applyBackground(p: Palette): void {

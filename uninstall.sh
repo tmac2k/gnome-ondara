@@ -406,6 +406,11 @@ new = re.sub(r"\n?^# >>> ondara\b.*?^# <<< ondara[^\n]*\n?", "", text, flags=re.
 if new != text:
     step(f"Take Ondara's Starship block out of {short(bashrc)}", lambda: write(bashrc, new))
 
+# Folder icons in the theme's accent (GNOME's icon theme went back above).
+for folder in sorted((DATA / "icons").glob("Ondara-Folders-*")):
+    remove(folder)
+remove_if_empty(DATA / "icons")
+
 # Square window corners
 for version in ("gtk-4.0", "gtk-3.0"):
     css = CONFIG / version / "gtk.css"

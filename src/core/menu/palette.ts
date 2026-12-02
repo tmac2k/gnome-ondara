@@ -260,7 +260,8 @@ const GNOME_ACCENTS: Record<string, string> = {
     slate: '#6f8396',
 };
 
-function hsl(color: string): {h: number; s: number; l: number} {
+/** Hue (0..360), saturation and lightness (0..1). */
+export function hsl(color: string): {h: number; s: number; l: number} {
     const c = parseHex(color) ?? {r: 0, g: 0, b: 0};
     const r = c.r / 255, g = c.g / 255, b = c.b / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
@@ -277,6 +278,16 @@ function hsl(color: string): {h: number; s: number; l: number} {
     else
         h = (r - g) / d + 4;
     return {h: (h * 60 + 360) % 360, s, l};
+}
+
+/** "#rrggbb" for a hue (0..360), saturation and lightness (0..1). */
+export function fromHsl(h: number, s: number, l: number): string {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+        : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return toHex({r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255});
 }
 
 /** The GNOME accent closest in hue to `color`; slate for grays. */

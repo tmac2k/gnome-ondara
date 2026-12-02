@@ -68,7 +68,10 @@ config says otherwise). Ondara sets each of these only while it is unset or stil
 value Ondara last wrote, so changes you make in GNOME Terminal's preferences stay.
 
 Picking a theme also sets GNOME's accent color, light or dark style, and
-wallpaper.
+wallpaper, and colors the folder icons in Files with the theme's exact accent.
+The folders come from a small icon theme Ondara writes to
+`~/.local/share/icons/Ondara-Folders-<color>/` on top of Adwaita; if you use a
+different icon theme, Ondara leaves it alone.
 
 Each theme remembers its own background. Pick one under **Appearance ›
 Backgrounds** in the Super menu or in Preferences, or choose the theme's solid
@@ -227,11 +230,11 @@ software `install.sh` installed too. It turns Ondara off, which puts back the GN
 settings it changed, and deletes the extension and its settings. It takes
 Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
 Vim, Neovim and VS Code, resets any GNOME font an older version set to the Nerd
-Font if it still holds it, takes the square-corners block out of `gtk.css`, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
+Font if it still holds it, takes the square-corners block out of `gtk.css`, deletes its folder icon themes, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
 Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
 
 Every other setting Ondara changes goes back to what it was before Ondara
-first changed it: GNOME's light or dark style, accent color and wallpaper, the
+first changed it: GNOME's light or dark style, accent color, icon theme and wallpaper, the
 dock's position, hiding, transparency and icon size, GNOME Terminal's and Ptyxis's
 colors, the lines Ondara set in Ghostty's, btop's and htop's configs (font,
 size, blur, opacity, theme, background, color scheme) and VS Code's color
