@@ -196,47 +196,22 @@ def gnome_terminal_defaults():
     write(record, json.dumps(written, indent=2) + "\n")
 
 
-SYSTEM_FONT = "JetBrainsMono Nerd Font"
-# Like Omarchy, the Nerd Font is the monospace font only; the interface and documents keep
-# GNOME's sans font. (The top bar gets the Nerd Font from stylesheet.css, like Omarchy's bar.)
-SYSTEM_FONT_KEYS = (("org.gnome.desktop.interface", "monospace-font-name"),)
-
-
-def system_font_defaults():
-    # Make the Nerd Font GNOME's monospace font at the size it already has. Leave the key
-    # alone once the user changes it: set it only while it is unset, holds the schema's
-    # default (something may have stored the default explicitly, e.g. 'Monospace 11'), or
-    # still holds the value Ondara wrote last time.
-    if not output(["fc-list", SYSTEM_FONT, "family"]):
-        return
+def reset_system_fonts():
+    # GNOME keeps Debian's own fonts: the Nerd Font is only for the terminals (set in their
+    # own configs), the top bar (stylesheet.css) and the Super menu. Older versions made it
+    # GNOME's monospace, interface, document and titlebar font. Reset each key that still
+    # holds what Ondara wrote; one the user has changed since is theirs.
     record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/system-font.json"
     try:
         written = json.loads(read(record) or "{}")
     except ValueError:
-        written = {}
-    for schema, key in SYSTEM_FONT_KEYS:
-        path = "/" + schema.replace(".", "/") + "/" + key
-        current = output(["dconf", "read", path])
-        if current and current != written.get(path):
-            # The memory backend ignores the user's dconf database, so this is the default.
-            pristine = output(["gsettings", "get", schema, key],
-                              env={**os.environ, "GSETTINGS_BACKEND": "memory"})
-            if current != pristine:
-                continue
-        # The size and weight of the font in use: 'Cantarell Bold 11' becomes '<Nerd Font> Bold 11'.
-        default = ast.literal_eval(output(["gsettings", "get", schema, key]))
-        size = re.search(r"\d+(\.\d+)?$", default)
-        bold = " Bold" if re.search(r"\bBold\b", default) else ""
-        value = repr(f"{SYSTEM_FONT}{bold} {size[0] if size else '11'}")
-        subprocess.run(["dconf", "write", path, value], check=True)
-        written[path] = value
-    # Older versions also set the interface, document and titlebar fonts. Reset each one
-    # that still holds what Ondara wrote; one the user has changed since is theirs.
-    managed = {"/" + schema.replace(".", "/") + "/" + key for schema, key in SYSTEM_FONT_KEYS}
-    for path in [path for path in written if path not in managed]:
-        if output(["dconf", "read", path]) == written.pop(path):
+        return
+    if not written:
+        return
+    for path, value in written.items():
+        if output(["dconf", "read", path]) == value:
             subprocess.run(["dconf", "reset", path], check=True)
-    write(record, json.dumps(written, indent=2) + "\n")
+    record.unlink()
 
 
 GHOSTTY_DESKTOP_IDS = ("com.mitchellh.ghostty.desktop", "ghostty_ghostty.desktop")  # package, snap
@@ -486,8 +461,8 @@ def main():
             starship_hook()
         if shutil.which("gnome-terminal"):
             gnome_terminal_defaults()
-        if all(shutil.which(tool) for tool in ("gsettings", "dconf", "fc-list")):
-            system_font_defaults()
+        if shutil.which("dconf"):
+            reset_system_fonts()
         return
     palette = json.load(sys.stdin) if sys.argv[1:] == ["--palette"] else None
     if palette is None:

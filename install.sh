@@ -377,8 +377,8 @@ if ! $SKIP_APPS; then
 fi
 
 # ---- JetBrainsMono Nerd Font ----
-# GNOME's system font, Ghostty's font (12pt, set in its config below) and the
-# icons in Starship's prompt. Goes in ~/.local/share/fonts; skipped when it's already installed.
+# Ghostty's font (12pt, set in its config below), the top bar's and the Super
+# menu's font, and the icons in Starship's prompt. Goes in ~/.local/share/fonts; skipped when it's already installed.
 NERDFONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz
 NERDFONT_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
 NERDFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-jetbrainsmono-nerd"
@@ -410,13 +410,13 @@ fi
 # Give Ghostty the Nerd Font at 12pt, a 20px background blur and Ondara's
 # transparency, each unless its config sets its own, give GNOME
 # Terminal Ghostty's font and transparency, give btop a transparent background,
-# point Starship's prompt colors at the Ondara theme from ~/.bashrc, and make
-# the Nerd Font GNOME's monospace font unless you have chosen your own. Also make
+# point Starship's prompt colors at the Ondara theme from ~/.bashrc, and give
+# GNOME back its own fonts where an older version set the Nerd Font. Also make
 # Ghostty the default terminal: first in ~/.config/xdg-terminals.list and
 # GNOME's default-terminal setting. And make Chromium the default browser, in
 # ~/.config/mimeapps.list, and put it first in the dock.
 python3 app-themes/apply.py --defaults ||
-    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors, the monospace font, the default terminal or the default browser" >&2
+    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors, GNOME's fonts, the default terminal or the default browser" >&2
 
 # ---- Default terminal and browser, system-wide ----
 # On Debian and Ubuntu the x-terminal-emulator command is the default terminal

@@ -100,11 +100,11 @@ it('gives Ghostty the Nerd Font at 12pt with blur, keeping what the config alrea
         'font-size = 14\nfont-family = "JetBrainsMono Nerd Font"\nbackground-blur = 20\nbackground-opacity = 0.75\n');
 });
 
-it('makes the Nerd Font the monospace font at its own size, keeping a font the user chose', () => {
+it('gives GNOME its own fonts back, keeping a font the user chose', () => {
     const home = mkdtempSync(join(root, 'system-font-'));
     const tools = join(home, 'bin');
     mkdirSync(tools);
-    // dconf keeps each key in a file; gsettings falls back to the schema's default.
+    // dconf keeps each key in a file.
     const store = `import os, sys
 def stored(path):
     return os.path.join(os.environ['HOME'], 'dconf', path.strip('/').replace('/', '.'))
@@ -120,24 +120,15 @@ elif verb == 'reset':
 elif os.path.exists(stored(path)):
     print(open(stored(path)).read())
 `, {mode: 0o700});
-    writeFileSync(join(tools, 'gsettings'), `#!${python}
-${store}
-schema, key = sys.argv[2:4]
-path = stored(schema.replace('.', '/') + '/' + key)
-defaults = {'titlebar-font': "'Cantarell Bold 11'", 'monospace-font-name': "'Monospace 10'"}
-stored_value = os.path.exists(path) and os.environ.get('GSETTINGS_BACKEND') != 'memory'
-print(open(path).read() if stored_value else defaults.get(key, "'Cantarell 11'"))
-`, {mode: 0o700});
-    writeFileSync(join(tools, 'fc-list'), `#!${python}\nprint('JetBrainsMono Nerd Font')\n`, {mode: 0o700});
     const key = (name: string) => join(home, 'dconf', `org.gnome.desktop.${name}`);
     mkdirSync(join(home, 'dconf'));
-    // A key that holds its default explicitly is not a font the user chose.
-    writeFileSync(key('interface.monospace-font-name'), "'Monospace 10'");
-    // Fonts an older version set: one still as Ondara wrote it, one the user changed since.
+    // Fonts an older version set: ones still as Ondara wrote them, one the user changed since.
+    writeFileSync(key('interface.monospace-font-name'), "'JetBrainsMono Nerd Font 10'");
     writeFileSync(key('interface.font-name'), "'JetBrainsMono Nerd Font 11'");
     writeFileSync(key('wm.preferences.titlebar-font'), "'Inter Bold 11'");
     mkdirSync(join(home, 'state/ondara'), {recursive: true});
     writeFileSync(join(home, 'state/ondara/system-font.json'), JSON.stringify({
+        '/org/gnome/desktop/interface/monospace-font-name': "'JetBrainsMono Nerd Font 10'",
         '/org/gnome/desktop/interface/font-name': "'JetBrainsMono Nerd Font 11'",
         '/org/gnome/desktop/wm/preferences/titlebar-font': "'JetBrainsMono Nerd Font Bold 11'",
     }));
@@ -147,13 +138,10 @@ print(open(path).read() if stored_value else defaults.get(key, "'Cantarell 11'")
             env: {HOME: home, PATH: tools, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')},
         });
     }
-    expect(readFileSync(key('interface.monospace-font-name'), 'utf8')).toBe("'JetBrainsMono Nerd Font 10'");
+    expect(existsSync(key('interface.monospace-font-name'))).toBe(false);
     expect(existsSync(key('interface.font-name'))).toBe(false);
-    expect(existsSync(key('interface.document-font-name'))).toBe(false);
     expect(readFileSync(key('wm.preferences.titlebar-font'), 'utf8')).toBe("'Inter Bold 11'");
-    expect(Object.keys(JSON.parse(readFileSync(join(home, 'state/ondara/system-font.json'), 'utf8')))).toEqual([
-        '/org/gnome/desktop/interface/monospace-font-name',
-    ]);
+    expect(existsSync(join(home, 'state/ondara/system-font.json'))).toBe(false);
 });
 
 it('makes Ghostty the default terminal once, then keeps a terminal the user picks', () => {
