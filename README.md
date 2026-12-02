@@ -366,3 +366,16 @@ translation.
 - Restoring the layout after logging out and back in isn't implemented yet
   (v1.1). It is kept across disable/enable and screen locks.
 - Tabbed columns (Super+W) and a custom overview layout are on the roadmap (§10).
+
+## License
+
+Copyright (C) 2026 tmac2k
+
+Ondara is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 2 of the License, or (at your option) any later
+version. See [LICENSE](LICENSE) for the full text.
+
+Ondara is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.
