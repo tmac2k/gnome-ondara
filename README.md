@@ -146,42 +146,66 @@ To install from a fresh clone:
 ./install.sh
 ```
 
-This script installs Node.js only if you agree. Node is needed only to compile
-the TypeScript; the installed extension doesn't use it. The script then builds
-Ondara, installs it, sets up the dock (see [Dock](#dock)), and disables any
-conflicting tiling extensions. If
-Node.js 18+ is missing, it offers to install it with your package manager (apt,
-dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
-yourself first.
+The installer asks what to set up, in three categories. Space turns a category
+on or off; **Advanced** lists every item to turn on or off one by one. Software
+that is already installed shows as "already installed" and is left alone.
+Nothing changes until you confirm the review screen. It then asks for your
+password once, and runs each part as one step: the step's latest output shows
+underneath while it runs, and all of it goes to a log in `/tmp`.
 
-It always installs Ghostty when it's missing, since Super+Enter opens it, and
-makes it the default terminal: first in `~/.config/xdg-terminals.list`, GNOME's
-default-terminal setting, and on Debian and Ubuntu the system's
-`x-terminal-emulator`. It also pins Ghostty to the dock. It does this once, so
-a different terminal you pick afterwards stays, and so does Ghostty off the
-dock if you unpin it. It offers to install the other terminal apps Ondara themes:
-htop, btop, vim, Neovim and Starship. It uses your package manager where it can. Where Starship
-isn't packaged it runs Starship's own installer into `~/.local/bin`, and where
-Ghostty isn't packaged it installs the Ghostty snap if snap is available.
+| Category | Items |
+|---|---|
+| **Ondara Core** (on by default) | Ondara itself, its themes and wallpapers, JetBrainsMono Nerd Font, Ghostty, the dock, turning off other tiling extensions, btop, htop, Starship |
+| **Browsers** | Chromium as the default browser, Google Chrome |
+| **Developer** | git, Vim, Neovim, Visual Studio Code |
 
-It also installs Google Chrome and Chromium when they're missing, makes
-Chromium the default browser (in `~/.config/mimeapps.list`, and on Debian and
-Ubuntu the system's `x-www-browser`) and puts it first in the dock. It does
-this once, so a different browser you pick afterwards stays, and so does
-Chromium off the dock if you unpin it. Chromium comes
-from your distro's packages, or the snap on Ubuntu, which ships it only as a
-snap. Chrome comes from Google's `.deb` (Debian, Ubuntu) or `.rpm` (Fedora,
-openSUSE), which adds Google's repository so system updates keep it current.
-On Arch it's built from the `google-chrome` AUR package, through paru or yay if
-you have one, otherwise with `makepkg`. Chrome is x86_64 only.
+Without a terminal, or for scripts, pass `--yes` to install Ondara Core
+without asking, or `--only core,browsers,developer` to pick categories.
+`--skip-apps` installs no software (only the extension, its themes and
+wallpapers, and turning off other tilers), and `--keep-other-tilers` leaves
+other tiling extensions on.
 
-It also installs JetBrainsMono Nerd Font 3.5.1 into
-`~/.local/share/fonts/ondara-jetbrainsmono-nerd/` unless it's already installed,
-after checking the download's SHA-256. Ghostty gets the Nerd Font at 12pt, a
-20px background blur and 75% opacity. Each of these is set only when your
-Ghostty config doesn't already set it, and GNOME Terminal follows Ghostty's
-font. The top bar and the Super menu use the Nerd Font too; everything else
-keeps Debian's own fonts. Pass `--skip-apps` to skip the apps, the browsers and the font.
+What each part does:
+
+- **Ondara** is built here from the TypeScript sources with Node.js 18+, which
+  the installer installs with your package manager (apt, dnf, pacman or
+  zypper) if it's missing. The installed extension doesn't use Node.
+- **Themes and wallpapers** copies the bundled wallpapers to
+  `~/.local/share/ondara/backgrounds/`, gives btop a transparent background,
+  gives GNOME Terminal Ghostty's font and transparency, and applies the theme
+  you picked to the apps installed in the same run.
+- **JetBrainsMono Nerd Font** 3.5.1 goes into
+  `~/.local/share/fonts/ondara-jetbrainsmono-nerd/`, after checking the
+  download's SHA-256. Ghostty, the top bar and the Super menu use it; everything
+  else keeps your distribution's fonts.
+- **Ghostty** is what Super+Enter opens. It comes from your package manager,
+  or on Debian and Ubuntu the community `.deb` from
+  [ghostty-ubuntu](https://github.com/mkasberg/ghostty-ubuntu), or else its
+  snap. It gets the Nerd Font at 12pt, a 20px background blur and 75% opacity,
+  each only when your Ghostty config doesn't set it already. It becomes the
+  default terminal (`~/.config/xdg-terminals.list`, GNOME's default-terminal
+  setting, and on Debian and Ubuntu `x-terminal-emulator`) and is pinned to the
+  dock. This happens once, so a terminal you pick afterwards stays, and so does
+  Ghostty off the dock if you unpin it.
+- **Dock**: see [Dock](#dock).
+- **Starship** comes from your package manager, or its own installer into
+  `~/.local/bin`, and its prompt is turned on in `~/.bashrc` in the theme's
+  colors.
+- **Chromium** comes from your distro's packages, or the snap on Ubuntu, which
+  ships it only as a snap. It becomes the default browser (in
+  `~/.config/mimeapps.list`, and on Debian and Ubuntu `x-www-browser`) and goes
+  first in the dock, once, like Ghostty.
+- **Google Chrome** comes from Google's `.deb` (Debian, Ubuntu) or `.rpm`
+  (Fedora, openSUSE), which adds Google's repository so system updates keep it
+  current. On Arch it's built from the `google-chrome` AUR package, through paru
+  or yay if you have one, otherwise with `makepkg`. Chrome is x86_64 only.
+- **git, Vim and Neovim** come from your package manager. Vim and Neovim pick
+  up the theme as the `ondara` colorscheme.
+- **Visual Studio Code** comes from Microsoft's package repository, which the
+  installer adds (with Microsoft's signing key) on Debian, Ubuntu, Fedora and
+  openSUSE, so system updates keep it current. On Arch it's built from the
+  `visual-studio-code-bin` AUR package; elsewhere it's the `code` snap. Its
+  colors follow the theme through a bundled color-theme extension.
 
 To update after pulling or changing the code, run `./install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
@@ -194,7 +218,8 @@ To uninstall:
 ./uninstall.sh
 ```
 
-This turns Ondara off, which puts back the GNOME shortcuts and workspace
+In a terminal it first shows what it will do, and asks whether to remove the
+software `install.sh` installed too. It turns Ondara off, which puts back the GNOME shortcuts and workspace
 settings it changed, and deletes the extension and its settings. It takes
 Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
 Vim, Neovim and VS Code, resets any GNOME font an older version set to the Nerd
@@ -211,15 +236,16 @@ when it first changes it. A setting you have changed yourself since stays as
 you set it. Settings changed by versions of Ondara from before it kept these
 records stay as they are.
 
-It then offers to remove the software `install.sh` installed. The installer
-lists each package, snap and file it installs in
+It then removes the software `install.sh` installed, if you agree. The
+installer lists each package, snap, file and package source it installs in
 `~/.local/state/ondara/installed`, and only what is listed there is removed:
 software that was already on your computer stays, and so does a listed package
 that something you installed yourself depends on. On Debian and Ubuntu it also
 finds what versions of the installer from before this list installed, from
 apt's log (`/var/log/apt/history.log`): packages from transactions you ran
 with exactly the installer's `apt-get install -y` command. Your settings and
-data for the removed apps stay. Pass `--yes` to remove without being asked,
+data for the removed apps stay. Microsoft's VS Code package source goes once
+VS Code is gone. Pass `--yes` to remove without being asked,
 `--keep-apps` to keep the software, or `--dry-run` to see what would happen
 without changing anything.
 

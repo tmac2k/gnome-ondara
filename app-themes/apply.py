@@ -550,20 +550,30 @@ def ghostty_defaults():
 
 
 def main():
-    # The installer runs `apply.py --defaults` to set up app defaults before any theme is picked.
-    if sys.argv[1:] == ["--defaults"]:
-        if shutil.which("ghostty"):
+    # The installer runs `apply.py --defaults [PART...]` to set up app defaults before any
+    # theme is picked. Parts: ghostty (its config, the default terminal), browser (Chromium
+    # as the default browser), starship (its prompt in ~/.bashrc), apps (btop, GNOME
+    # Terminal, GNOME's fonts). No parts: all of them.
+    if sys.argv[1:2] == ["--defaults"]:
+        known = {"ghostty", "browser", "starship", "apps"}
+        parts = set(sys.argv[2:]) or known
+        unknown = parts - known
+        if unknown:
+            sys.exit("Unknown --defaults part: " + ", ".join(sorted(unknown)))
+        if "ghostty" in parts and shutil.which("ghostty"):
             ghostty_defaults()
             default_terminal()
-        default_browser()
-        if shutil.which("btop"):
-            btop_transparent()
-        if shutil.which("starship"):
+        if "browser" in parts:
+            default_browser()
+        if "starship" in parts and shutil.which("starship"):
             starship_hook()
-        if shutil.which("gnome-terminal"):
-            gnome_terminal_defaults()
-        if shutil.which("dconf"):
-            reset_system_fonts()
+        if "apps" in parts:
+            if shutil.which("btop"):
+                btop_transparent()
+            if shutil.which("gnome-terminal"):
+                gnome_terminal_defaults()
+            if shutil.which("dconf"):
+                reset_system_fonts()
         return
     # install.sh records a setting it changed itself: `apply.py --remember-dconf PATH BEFORE`.
     if sys.argv[1:2] == ["--remember-dconf"] and len(sys.argv) == 4:

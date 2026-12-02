@@ -1,659 +1,556 @@
 #!/usr/bin/env bash
-# Build Ondara (installing Node.js first if you agree), install it into the
-# user's extensions directory, and turn off other tiling extensions that fight
-# Ondara over windows and Super+arrow keys.
+# Installs Ondara. Pick what to set up by category, or go through every item
+# under Advanced; nothing is installed until you confirm the review.
+#   Ondara Core   the Ondara extension (window manager and Super menu), built
+#                 here with Node.js; its themes and wallpapers; the
+#                 JetBrainsMono Nerd Font; Ghostty as the default terminal;
+#                 the dock; other tiling extensions turned off; btop, htop
+#                 and the Starship prompt                     (on by default)
+#   Browsers      Chromium as the default browser, and Google Chrome
+#   Developer     git, Vim, Neovim, and VS Code, in the theme's colors
+# Software that is already here is left as it is. Everything this installs is
+# recorded, and ./uninstall.sh removes exactly that again.
 #
-#   ./install.sh                           build, install (or update), disable conflicting extensions
-#   ./install.sh --keep-other-tilers       don't disable other extensions
-#   ./install.sh --yes                     answer yes to the Node.js and app install prompts
-#   ./install.sh --skip-apps               don't install Ghostty, Chrome, Chromium, Dash to Dock or the Nerd Font, or offer htop, btop, vim, nvim, Starship
+# Usage: ./install.sh [--yes | --only LIST] [--skip-apps] [--keep-other-tilers]
+#   --yes                ask nothing, and install Ondara Core
+#   --only LIST          ask nothing, and install these categories,
+#                        comma-separated: core, browsers, developer
+#   --skip-apps          install no software: only the extension, its themes,
+#                        and turning off other tilers
+#   --keep-other-tilers  leave other tiling extensions on
+#   --version            print Ondara's version and exit
 set -euo pipefail
-cd "$(dirname "$0")"
 
-KEEP_OTHERS=false
-ASSUME_YES=false
-SKIP_APPS=false
-for arg in "$@"; do
-    case "$arg" in
-        --keep-other-tilers) KEEP_OTHERS=true ;;
-        --skip-apps) SKIP_APPS=true ;;
-        -y|--yes) ASSUME_YES=true ;;
-        *) echo "Unknown option: $arg" >&2; exit 2 ;;
-    esac
-done
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
 
-PM=""
-for candidate in apt-get dnf pacman zypper; do
-    if command -v "$candidate" >/dev/null; then PM=$candidate; break; fi
-done
+source lib/tui.sh
+source lib/pkg.sh
+source lib/components/extension.sh
+source lib/components/apps.sh
+source lib/components/dock.sh
+source lib/components/browsers.sh
+source lib/components/developer.sh
 
-# ---- Record of what this script installs ----
-# uninstall.sh removes only the software listed here, so anything that was
-# already on the machine stays. One tab-separated line per item:
-#   pkg <package manager> <package>    snap <name>    file <path>
-#   ext <uuid>        a conflicting extension this script disabled
-#   enabled <uuid>    an extension this script enabled
-#   alt <name> <auto or the path chosen before> <path>    an alternative this script pointed at <path>
-MANIFEST="${XDG_STATE_HOME:-$HOME/.local/state}/ondara/installed"
-# Settings this script and the extension change go, with what each held before,
-# in originals.json and originals-shell.json next to it.
+ASSUME_YES=0
+ONLY_CATS=""
+SKIP_APPS=0
+KEEP_OTHERS=0
 
-record() {
-    local line
-    line=$(printf '%s\t' "$@")
-    line=${line%$'\t'}
-    mkdir -p "$(dirname "$MANIFEST")"
-    grep -qxF -- "$line" "$MANIFEST" 2>/dev/null || printf '%s\n' "$line" >> "$MANIFEST"
-}
+CATS=("Ondara Core" Browsers Developer)
+CAT_KEYS=(core browsers developer)
+CAT_BLURB=(
+    "window manager, Super menu, themes, Ghostty, dock"
+    "Chromium as the default browser, Google Chrome"
+    "git, Vim, Neovim, VS Code in the theme's colors"
+)
 
-# The installed package that is, or provides, $1. Fedora's npm is nodejs-npm.
-pkg_name() {
-    case "$PM" in
-        apt-get) [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = installed ] && echo "$1" ;;
-        dnf|zypper) rpm -q --whatprovides "$1" --qf '%{NAME}\n' 2>/dev/null | head -n 1 ;;
-        pacman) pacman -Qq "$1" 2>/dev/null | head -n 1 ;;
-        *) return 1 ;;
-    esac
-}
-
-# Print the packages among "$@" that aren't installed. Call it before an
-# install, then hand its output to record_pkgs afterwards.
-pkgs_missing() {
-    local p
-    for p in "$@"; do
-        [ -n "$(pkg_name "$p" || true)" ] || echo "$p"
-    done
-}
-
-record_pkgs() {
-    local p name
-    for p in "$@"; do
-        name=$(pkg_name "$p" || true)
-        if [ -n "$name" ]; then record pkg "$PM" "$name"; fi
-    done
-}
-
-# Install a snap, recording it unless it was already there.
-snap_install() {
-    local had=false
-    if snap list "$1" >/dev/null 2>&1; then had=true; fi
-    sudo snap install "$@" || return 1
-    if ! $had; then record snap "$1"; fi
-}
-
-# ---- Node.js (only needed to compile the TypeScript sources) ----
-
-node_install_cmd() {
-    if command -v apt-get >/dev/null; then echo "sudo apt-get install -y nodejs npm"
-    elif command -v dnf >/dev/null; then echo "sudo dnf install -y nodejs npm"
-    elif command -v pacman >/dev/null; then echo "sudo pacman -S --needed nodejs npm"
-    elif command -v zypper >/dev/null; then echo "sudo zypper install -y nodejs npm"
-    fi
-}
-
-node_ok() {
-    command -v node >/dev/null && command -v npm >/dev/null &&
-        [ "$(node -p 'parseInt(process.versions.node)')" -ge 18 ]
-}
-
-if ! node_ok; then
-    cmd=$(node_install_cmd)
-    echo "Building Ondara needs Node.js 18 or newer with npm, and it isn't installed."
-    if [ -z "$cmd" ]; then
-        echo "Install Node.js 18+ and npm with your package manager, then run this script again." >&2
-        exit 1
-    fi
-    if $ASSUME_YES; then
-        answer=y
-    elif [ -t 0 ]; then
-        read -r -p "Install it now with: $cmd ? [y/N] " answer
-    else
-        echo "Install it with: $cmd" >&2
-        echo "(or run this script again with --yes)" >&2
-        exit 1
-    fi
-    case "$answer" in
-        [yY]|[yY][eE][sS])
-            new=$(pkgs_missing nodejs npm)
-            $cmd || true
-            record_pkgs $new ;;
-        *) echo "Not installing Node.js. Run '$cmd' yourself, then run this script again."; exit 1 ;;
-    esac
-    if ! node_ok; then
-        echo "Node.js is still missing or older than 18. Install a newer version and try again." >&2
-        exit 1
-    fi
-fi
-
-# ---- Build ----
-
-if [ ! -d node_modules ]; then
-    echo "Installing build dependencies (npm ci)..."
-    npm ci --no-audit --no-fund
-fi
-scripts/build.sh
-
-# ---- Install ----
-
-UUID=$(python3 -c 'import json; print(json.load(open("metadata.json"))["uuid"])')
-DEST="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$UUID"
-
-UPDATING=false
-[ -d "$DEST" ] && UPDATING=true
-
-# Copy next to the old version, then swap, so a failed copy never leaves a
-# half-installed extension behind.
-mkdir -p "$(dirname "$DEST")"
-STAGE="$DEST.new.$$"
-rm -rf "$STAGE"
-cp -r build/. "$STAGE/"
-rm -rf "$DEST"
-mv "$STAGE" "$DEST"
-if $UPDATING; then
-    echo "Updated $DEST"
-else
-    echo "Installed to $DEST"
-fi
-
-# ---- Terminal apps Ondara themes ----
-# Ghostty is what Super+Enter opens, so it is always installed when missing.
-# The rest are offered. Distro packages come first; Starship and Ghostty
-# aren't packaged everywhere, so they fall back to Starship's own installer
-# (into ~/.local/bin), and to the community Ghostty .deb on Debian and Ubuntu
-# or else the Ghostty snap.
-
-# command:package for each package manager. vim is vim-enhanced on Fedora.
-apps_for() {
+while (($#)); do
     case "$1" in
-        dnf) echo "htop:htop btop:btop vim:vim-enhanced nvim:neovim starship:starship ghostty:ghostty" ;;
-        *)   echo "htop:htop btop:btop vim:vim nvim:neovim starship:starship ghostty:ghostty" ;;
+        --yes|-y) ASSUME_YES=1 ;;
+        --only)
+            [[ -n "${2:-}" ]] || die "--only needs a list: ${CAT_KEYS[*]}"
+            ONLY_CATS="$2"; ASSUME_YES=1; shift
+            for key in ${ONLY_CATS//,/ }; do
+                [[ " ${CAT_KEYS[*]} " == *" $key "* ]] || die "unknown category for --only: $key (known: ${CAT_KEYS[*]})"
+            done
+            ;;
+        --skip-apps) SKIP_APPS=1 ;;
+        --keep-other-tilers) KEEP_OTHERS=1 ;;
+        --version|-v) echo "$ONDARA_VERSION"; exit 0 ;;
+        -h|--help) sed -n '2,21p' "$ROOT/install.sh" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) die "unknown option: $1 (try --help)" ;;
+    esac
+    shift
+done
+
+((EUID != 0)) || die "run this as your own user, not with sudo."
+command -v gsettings >/dev/null || die "Ondara is a GNOME Shell extension, and GNOME isn't here (no gsettings)."
+command -v python3 >/dev/null || die "Ondara needs python3."
+
+# --- the items -----------------------------------------------------------------
+
+# One row per item: category | key | label | detail.
+# They install in their own order (see install_selected), whatever the order here.
+ITEMS=(
+    "Ondara Core|ondara|Ondara|the window manager and the Super menu (Super+Space)"
+    "Ondara Core|themes|Themes and wallpapers|wallpapers; Ghostty, btop, GNOME Terminal and the editors follow the theme"
+    "Ondara Core|font|JetBrainsMono Nerd Font|for Ghostty, the top bar and the Super menu; from GitHub"
+    "Ondara Core|ghostty|Ghostty|the terminal Super+Enter opens, made the default terminal"
+    "Ondara Core|dock|Dock|Dash to Dock on the left, hiding when windows need the room"
+    "Ondara Core|tilers|Turn off other tilers|tiling extensions that fight Ondara over windows and keys"
+    "Ondara Core|btop|btop|system monitor"
+    "Ondara Core|htop|htop|process viewer"
+    "Ondara Core|starship|Starship prompt|bash prompt in the theme's colors; a marked block in ~/.bashrc"
+    "Browsers|chromium|Chromium|web browser, made the default one (Super+Shift+Enter)"
+    "Browsers|chrome|Google Chrome|web browser, from Google's repository"
+    "Developer|git|git|version control"
+    "Developer|vim|Vim|editor, in the theme's colors"
+    "Developer|neovim|Neovim|editor, in the theme's colors"
+    "Developer|vscode|Visual Studio Code|editor, from Microsoft's repository; in the theme's colors"
+)
+# Items that install software, which --skip-apps leaves out.
+APP_KEYS=" font ghostty dock btop htop starship chromium chrome git vim neovim vscode "
+
+ITEM_CAT=(); ITEM_KEY=(); ITEM_LABEL=(); ITEM_DETAIL=(); ITEM_ON=(); ITEM_PRESENT=()
+for row in "${ITEMS[@]}"; do
+    IFS='|' read -r cat key label detail <<<"$row"
+    for ((c=0; c<${#CATS[@]}; c++)); do [[ "${CATS[c]}" != "$cat" ]] || break; done
+    ITEM_CAT+=("$c"); ITEM_KEY+=("$key"); ITEM_LABEL+=("$label"); ITEM_DETAIL+=("$detail")
+    ITEM_ON+=(0); ITEM_PRESENT+=(0)
+done
+N=${#ITEM_KEY[@]}
+
+item_index() { local i; for ((i=0; i<N; i++)); do [[ "${ITEM_KEY[i]}" != "$1" ]] || { printf '%s' "$i"; return 0; }; done; return 1; }
+item_on() { local i; i="$(item_index "$1")" && ((ITEM_ON[i])); }
+item_present() { local i; i="$(item_index "$1")" && ((ITEM_PRESENT[i])); }
+any_on() { local key; for key in "$@"; do ! item_on "$key" || return 0; done; return 1; }
+
+# What is here already. An item with nothing left to do is "present": picking
+# its category leaves it off, and Advanced can still turn it on. Ghostty, the
+# dock, Starship and Chromium that are here still have setting up to do.
+NODE_OK=0; node_ok && NODE_OK=1
+CONFLICTS="$(conflicts_enabled | tr '\n' ' ')"; CONFLICTS="${CONFLICTS% }"
+for ((i=0; i<N; i++)); do
+    present=0 unavailable=""
+    case "${ITEM_KEY[i]}" in
+        ondara)
+            if [[ -d "$DEST" ]]; then ITEM_DETAIL[i]="installed; updates it to $ONDARA_VERSION from this folder"; fi
+            ((NODE_OK)) || ITEM_DETAIL[i]="${ITEM_DETAIL[i]}; installs Node.js to build it"
+            ;;
+        font) font_present && present=1 ;;
+        ghostty) have_any ghostty && ITEM_DETAIL[i]="already installed; makes it the default terminal" ;;
+        dock) dock_present && ITEM_DETAIL[i]="already here; puts it on the left, hiding when windows need the room" ;;
+        tilers)
+            if [[ -z "$CONFLICTS" ]]; then present=1 unavailable="none are on"
+            else ITEM_DETAIL[i]="turns off ${CONFLICTS// /, }"; fi
+            ;;
+        btop|htop|git|vim) command -v "${ITEM_KEY[i]}" >/dev/null && present=1 ;;
+        neovim) command -v nvim >/dev/null && present=1 ;;
+        starship) command -v starship >/dev/null && ITEM_DETAIL[i]="already installed; turns its prompt on in the theme's colors" ;;
+        chromium) chromium_present && ITEM_DETAIL[i]="already installed; makes it the default browser" ;;
+        chrome)
+            if chrome_present; then present=1
+            elif ! chrome_supported; then present=1 unavailable="not built for $(uname -m)"; fi
+            ;;
+        vscode) vscode_present && present=1 ;;
+    esac
+    if ((present)); then
+        ITEM_PRESENT[i]=1
+        ITEM_DETAIL[i]="${unavailable:-already installed}"
+    fi
+done
+
+# Whether an item that is on needs root: it installs packages, or sets a
+# system-wide default.
+needs_root() {
+    local i="$1"
+    ((ITEM_ON[i])) || return 1
+    case "${ITEM_KEY[i]}" in
+        ondara) ((NODE_OK == 0)) ;;
+        themes|font|tilers) return 1 ;;
+        ghostty|chromium) return 0 ;;
+        dock) ! dock_present ;;
+        *) ((ITEM_PRESENT[i] == 0)) ;;
     esac
 }
+any_needs_root() { local i; for ((i=0; i<N; i++)); do ! needs_root "$i" || return 0; done; return 1; }
 
-pkg_available() {
-    case "$PM" in
-        apt-get) apt-cache policy "$1" 2>/dev/null | grep 'Candidate:' | grep -qv '(none)' ;;
-        dnf) dnf -q info "$1" >/dev/null 2>&1 ;;
-        pacman) pacman -Si "$1" >/dev/null 2>&1 ;;
-        zypper) zypper -q search -x "$1" >/dev/null 2>&1 ;;
-        *) return 1 ;;
-    esac
+# --- choosing --------------------------------------------------------------------
+
+# Turns a category on (its items that are not installed yet; all of them when
+# every one is) or off.
+set_category() {
+    local c="$1" on="$2" i n=0
+    for ((i=0; i<N; i++)); do
+        ((ITEM_CAT[i] == c)) || continue
+        if ((on && ITEM_PRESENT[i] == 0)); then ITEM_ON[i]=1; n=$((n+1)); else ITEM_ON[i]=0; fi
+    done
+    ((on && n == 0)) || return 0
+    for ((i=0; i<N; i++)); do ((ITEM_CAT[i] != c)) || ITEM_ON[i]=1; done
 }
 
-pkg_install() {
-    case "$PM" in
-        apt-get) sudo apt-get install -y "$@" ;;
-        dnf) sudo dnf install -y "$@" ;;
-        pacman) sudo pacman -S --needed "$@" ;;
-        zypper) sudo zypper install -y "$@" ;;
-    esac
+# What the flags take out of a selection.
+apply_flags() {
+    local i
+    for ((i=0; i<N; i++)); do
+        if ((SKIP_APPS)) && [[ "$APP_KEYS" == *" ${ITEM_KEY[i]} "* ]]; then ITEM_ON[i]=0; fi
+        if ((KEEP_OTHERS)) && [[ "${ITEM_KEY[i]}" == tilers ]]; then ITEM_ON[i]=0; fi
+    done
 }
 
-# Debian and Ubuntu don't package Ghostty. ghostty.org points them at the
-# community .deb builds from mkasberg/ghostty-ubuntu, whose installer picks the
-# build for this release and architecture. It downloads into the current
-# directory, so it runs from a temporary one.
-install_ghostty_deb() {
-    local tmp status=0
-    tmp=$(mktemp -d) || return 1
-    (
-        cd "$tmp" &&
-        curl -fsSL -o install-ghostty.sh https://raw.githubusercontent.com/mkasberg/ghostty-ubuntu/HEAD/install.sh &&
-        bash install-ghostty.sh
-    ) || status=$?
-    rm -rf "$tmp"
+# x when a category's items are on, - when only some are, a space when none are.
+category_mark() {
+    local c="$1" i on=0 total=0 need=0 need_on=0
+    for ((i=0; i<N; i++)); do
+        ((ITEM_CAT[i] == c)) || continue
+        total=$((total+1)); ((ITEM_ON[i] == 0)) || on=$((on+1))
+        if ((ITEM_PRESENT[i] == 0)); then need=$((need+1)); ((ITEM_ON[i] == 0)) || need_on=$((need_on+1)); fi
+    done
+    if ((on == 0)); then printf ' '
+    elif ((need > 0 && need_on == need)) || ((need == 0 && on == total)); then printf x
+    else printf -- -; fi
+}
+
+category_detail() {
+    local c="$1" i on=0 total=0 need=0
+    for ((i=0; i<N; i++)); do
+        ((ITEM_CAT[i] == c)) || continue
+        total=$((total+1)); ((ITEM_ON[i] == 0)) || on=$((on+1)); ((ITEM_PRESENT[i])) || need=$((need+1))
+    done
+    if [[ "$(category_mark "$c")" == - ]]; then printf 'your choice: %s of %s items' "$on" "$total"
+    elif ((need == 0)); then printf 'already installed'
+    else printf '%s' "${CAT_BLURB[c]}"; fi
+}
+
+selected_count() { local i n=0; for ((i=0; i<N; i++)); do n=$((n+ITEM_ON[i])); done; printf '%s' "$n"; }
+
+# This computer, in one line: the distribution, GNOME, the session, the package manager.
+SYSTEM_LINE="$(
+    distro="Linux"
+    if [[ -r /etc/os-release ]]; then distro="$(. /etc/os-release; printf '%s' "${PRETTY_NAME:-${NAME:-Linux}}")"; fi
+    gnome="$(gnome-shell --version 2>/dev/null | sed -n 's/^GNOME Shell \([0-9]*\).*/GNOME \1/p' || true)"
+    session="${XDG_SESSION_TYPE:-}"; [[ -z "$session" ]] || session="${session^}"
+    line="$distro"
+    for part in "$gnome" "$session" "${PM%-get}"; do [[ -z "$part" ]] || line="$line · $part"; done
+    printf '%s' "$line"
+)"
+
+# The title and status lines over each screen; "compact" leaves out the logo.
+banner() {
+    if [[ "${1:-}" == compact ]]; then printf '\n'; else logo; fi
+    printf '  %sInstall Ondara %s%s\n\n' "$BOLD" "$ONDARA_VERSION" "$RESET"
+    printf '  %sSystem%s    %s\n' "$DIM" "$RESET" "$SYSTEM_LINE"
+    printf '  %sSelected%s  %s of %s items\n\n' "$DIM" "$RESET" "$(selected_count)" "$N"
+}
+
+draw_main() {
+    local cursor="$1" c mark
+    clear_screen; banner
+    printf '  What should Ondara set up?\n\n'
+    for ((c=0; c<${#CATS[@]}; c++)); do
+        mark="$(category_mark "$c")"
+        if ((c == cursor)); then printf '%s > [%s] %-12s %s%s\n' "$CYAN" "$mark" "${CATS[c]}" "$(category_detail "$c")" "$RESET"
+        else printf '   [%s] %-12s %s%s%s\n' "$mark" "${CATS[c]}" "$DIM" "$(category_detail "$c")" "$RESET"; fi
+    done
+    printf '\n'
+    if ((cursor == ${#CATS[@]})); then printf '%s >     %-12s %s%s\n' "$CYAN" "Advanced" "go through every item and turn each on or off" "$RESET"
+    else printf '       %-12s %s%s%s\n' "Advanced" "$DIM" "go through every item and turn each on or off" "$RESET"; fi
+    printf '\n  %s↑/↓ move · Space toggle · Enter review (on Advanced: open it) · q quit%s\n' "$DIM" "$RESET"
+}
+
+# The first screen. Returns 0 to review, 1 to quit.
+main_menu() {
+    local cursor=0 n=$((${#CATS[@]} + 1))
+    while :; do
+        draw_main "$cursor"
+        read_key
+        case "$KEY" in
+            up) cursor=$(((cursor+n-1)%n)) ;;
+            down) cursor=$(((cursor+1)%n)) ;;
+            space)
+                if ((cursor == n-1)); then advanced && return 0
+                elif [[ "$(category_mark "$cursor")" == x ]]; then set_category "$cursor" 0
+                else set_category "$cursor" 1; fi
+                ;;
+            enter|right) if ((cursor == n-1)); then advanced && return 0; elif [[ "$KEY" == enter ]]; then return 0; fi ;;
+            a|A) advanced && return 0 ;;
+            q|Q|escape) return 1 ;;
+        esac
+    done
+}
+
+# Advanced: every item under its category. LINE_ROWS holds each line's item,
+# -1 for a heading (its text in LINE_TEXT), or -2 for a blank line.
+LINE_ROWS=(); LINE_TEXT=(); LABEL_WIDTH=0
+prev=-1
+for ((i=0; i<N; i++)); do
+    if ((ITEM_CAT[i] != prev)); then
+        ((prev < 0)) || { LINE_ROWS+=(-2); LINE_TEXT+=(""); }
+        prev=${ITEM_CAT[i]}
+        LINE_ROWS+=(-1); LINE_TEXT+=("${CATS[ITEM_CAT[i]]}")
+    fi
+    LINE_ROWS+=("$i"); LINE_TEXT+=("")
+    ((${#ITEM_LABEL[i]} <= LABEL_WIDTH)) || LABEL_WIDTH=${#ITEM_LABEL[i]}
+done
+
+draw_advanced() {
+    local cursor="$1" total=${#LINE_ROWS[@]} rows cols height start=0 end n r line=0 check detail
+    rows="$(term_rows)"; cols="$(term_cols)"
+    clear_screen
+    # Logo 8 lines, title and status 5, scroll marks 2, key hints 2.
+    height=$((rows - 18))
+    if ((height < total && height < 14)); then banner compact; height=$((rows - 10)); else banner; fi
+    ((height >= 4)) || height=4
+    for ((n=0; n<total; n++)); do [[ "${LINE_ROWS[n]}" != "$cursor" ]] || line=$n; done
+    if ((total > height)); then
+        start=$((line - height / 2)); ((start >= 0)) || start=0
+        ((start <= total - height)) || start=$((total - height))
+    fi
+    end=$((start + height)); ((end <= total)) || end=$total
+    if ((start > 0)); then printf '  %s↑ more%s\n' "$DIM" "$RESET"; else printf '\n'; fi
+    for ((n=start; n<end; n++)); do
+        r="${LINE_ROWS[n]}"
+        if ((r == -2)); then printf '\n'; continue; fi
+        if ((r == -1)); then printf '  %s%s%s\n' "$BOLD" "${LINE_TEXT[n]}" "$RESET"; continue; fi
+        check=' '; ((ITEM_ON[r] == 0)) || check=x
+        # One line each, so the list scrolls right.
+        detail="${ITEM_DETAIL[r]}"
+        ((cols - LABEL_WIDTH - 10 > 10)) && detail="${detail:0:$((cols - LABEL_WIDTH - 10))}"
+        if ((r == cursor)); then printf '%s > [%s] %-*s  %s%s\n' "$CYAN" "$check" "$LABEL_WIDTH" "${ITEM_LABEL[r]}" "$detail" "$RESET"
+        else printf '   [%s] %-*s  %s%s%s\n' "$check" "$LABEL_WIDTH" "${ITEM_LABEL[r]}" "$DIM" "$detail" "$RESET"; fi
+    done
+    if ((end < total)); then printf '  %s↓ more%s\n' "$DIM" "$RESET"; else printf '\n'; fi
+    printf '\n  %s↑/↓ move · Space toggle · g category on/off · a all/none · Enter review · Esc back%s\n' "$DIM" "$RESET"
+}
+
+# Turns every item on, or off when all are on already. With a category, only its items.
+toggle_items() {
+    local i all=1 c="${1:--1}"
+    for ((i=0; i<N; i++)); do ((c >= 0 && ITEM_CAT[i] != c)) || ((ITEM_ON[i])) || all=0; done
+    for ((i=0; i<N; i++)); do ((c >= 0 && ITEM_CAT[i] != c)) || ITEM_ON[i]=$((1-all)); done
+}
+
+# Returns 0 to review, 1 to go back to the categories.
+advanced() {
+    local cursor=0
+    while :; do
+        draw_advanced "$cursor"
+        read_key
+        case "$KEY" in
+            up) cursor=$(((cursor+N-1)%N)) ;;
+            down) cursor=$(((cursor+1)%N)) ;;
+            space) ITEM_ON[cursor]=$((1-ITEM_ON[cursor])) ;;
+            g|G) toggle_items "${ITEM_CAT[cursor]}" ;;
+            a|A) toggle_items ;;
+            enter) return 0 ;;
+            escape|left|q|Q) return 1 ;;
+        esac
+    done
+}
+
+# --- the review --------------------------------------------------------------------
+
+details() {
+    local i shown=-1
+    clear_screen; logo
+    printf '  %sWhat each selected item does%s\n' "$BOLD" "$RESET"
+    for ((i=0; i<N; i++)); do
+        ((ITEM_ON[i])) || continue
+        ((ITEM_CAT[i] == shown)) || printf '\n  %s%s%s\n' "$DIM" "${CATS[ITEM_CAT[i]]}" "$RESET"
+        shown=${ITEM_CAT[i]}
+        printf '  %s·%s %s  %s%s%s\n' "$CYAN" "$RESET" "${ITEM_LABEL[i]}" "$DIM" "${ITEM_DETAIL[i]}" "$RESET"
+    done
+    pause review
+}
+
+restart_hint() {
+    if [[ "${XDG_SESSION_TYPE:-}" == x11 ]]; then printf 'restart GNOME Shell (Alt+F2, type r, Enter)'
+    else printf 'log out and back in, to load Ondara'; fi
+}
+
+# The review's rows, one "field<TAB>value" each, in REVIEW_FIELDS.
+review_fields() {
+    local c i width names present=() defaults=() off=0
+    width=$(($(term_cols) - 22)); ((width <= 64)) || width=64; ((width >= 30)) || width=30
+    REVIEW_FIELDS=()
+    for ((c=0; c<${#CATS[@]}; c++)); do
+        names=()
+        for ((i=0; i<N; i++)); do
+            ((ITEM_CAT[i] == c)) || continue
+            if ((ITEM_ON[i])); then names+=("${ITEM_LABEL[i]}"); else off=$((off+1)); fi
+        done
+        ((${#names[@]} == 0)) || REVIEW_FIELDS+=("${CATS[c]}${TAB}$(wrap_list "$width" "${names[@]}")")
+        # What is here already in a category you picked, and so left off.
+        if ((${#names[@]})); then
+            for ((i=0; i<N; i++)); do
+                ((ITEM_CAT[i] != c || ITEM_ON[i] || ITEM_PRESENT[i] == 0)) || [[ "${ITEM_KEY[i]}" == tilers || "${ITEM_DETAIL[i]}" == not\ built* ]] || present+=("${ITEM_LABEL[i]}")
+            done
+        fi
+    done
+    ((${#present[@]} == 0)) || REVIEW_FIELDS+=("Already here${TAB}$(wrap_list "$width" "${present[@]}")"$'\n'"(left as they are)")
+    if item_on ondara && ((NODE_OK == 0)); then
+        REVIEW_FIELDS+=("Builds with${TAB}Node.js and npm, installed first from $PM")
+    fi
+    ! item_on ghostty || defaults+=("Ghostty (terminal)")
+    ! item_on chromium || defaults+=("Chromium (browser)")
+    ((${#defaults[@]} == 0)) || REVIEW_FIELDS+=("Defaults${TAB}$(wrap_list "$width" "${defaults[@]}")"$'\n'"(uninstall.sh puts back what you had)")
+    if item_on vscode && [[ "$PM" == apt-get || "$PM" == dnf || "$PM" == zypper ]] && ! pkg_available code; then
+        REVIEW_FIELDS+=("Adds${TAB}Microsoft's package source for VS Code")
+    fi
+    if item_on chrome && [[ "$PM" != pacman ]]; then
+        REVIEW_FIELDS+=("Adds${TAB}Google's package source, with Chrome")
+    fi
+    if item_on tilers; then
+        REVIEW_FIELDS+=("Turns off${TAB}$(wrap_list "$width" $CONFLICTS)")
+    elif [[ -n "$CONFLICTS" ]]; then
+        REVIEW_FIELDS+=("Conflicts${TAB}$(wrap_list "$width" $CONFLICTS)"$'\n'"stay on, and will fight Ondara over windows and keys")
+    fi
+    ! any_needs_root || REVIEW_FIELDS+=("Asks you${TAB}your password, once, before it starts")
+    ! item_on ondara || REVIEW_FIELDS+=("Afterwards${TAB}$(restart_hint)")
+    ((off == 0)) || REVIEW_FIELDS+=("Not selected${TAB}$off $( ((off == 1)) && echo item || echo items)")
+}
+
+# A summary of what will happen, then Yes or "No, change it". Returns 0 to install.
+review() {
+    local answer
+    review_fields
+    while :; do
+        clear_screen; logo
+        printf "  Let's set up Ondara...\n\n"
+        summary_table "${REVIEW_FIELDS[@]}"
+        printf '\n  %sDoes this look right?%s\n\n' "$CYAN" "$RESET"
+        buttons "Yes, install" "No, change it" && answer=0 || answer=$?
+        case "$answer" in
+            0) return 0 ;;
+            3) details ;;
+            *) return 1 ;;
+        esac
+    done
+}
+
+# --- installing ------------------------------------------------------------------
+
+failed=()
+todos=()
+# Runs one step: <label> <command> [args...]. A failure goes in the summary,
+# and so does every "TODO: " line it printed.
+run() {
+    local label="$1" status=0 line
+    shift
+    step "$label" "$@" || { status=$?; failed+=("$label"); }
+    while IFS= read -r line; do [[ -z "$line" ]] || todos+=("$line"); done < <(step_todos)
     return $status
 }
 
-confirm() {
-    local answer
-    if $ASSUME_YES; then return 0; fi
-    [ -t 0 ] || return 1
-    read -r -p "$1 [y/N] " answer
-    case "$answer" in [yY]|[yY][eE][sS]) return 0 ;; *) return 1 ;; esac
+labels_of() {
+    local key out=""
+    for key in "$@"; do out="${out:+$out, }${ITEM_LABEL[$(item_index "$key")]}"; done
+    printf '%s' "$out"
 }
 
-# Starship's installer puts it in ~/.local/bin; let this run find it too.
-export PATH="$HOME/.local/bin:$PATH"
-
-if ! $SKIP_APPS; then
-    missing=() packages=() fallback=()
-    for entry in $(apps_for "$PM"); do
-        app=${entry%%:*} pkg=${entry#*:}
-        command -v "$app" >/dev/null && continue
-        missing+=("$app")
-        if pkg_available "$pkg"; then packages+=("$pkg"); else fallback+=("$app"); fi
-    done
-
-    # Ghostty first, without asking: Ondara's Super+Enter needs it.
-    install_now=false
-    if [[ " ${missing[*]} " == *" ghostty "* ]]; then
-        echo "Installing Ghostty, the terminal Super+Enter opens..."
-        install_now=true
-        optional=()
-        for app in "${missing[@]}"; do [ "$app" = ghostty ] || optional+=("$app"); done
-        if [ ${#optional[@]} -gt 0 ]; then
-            echo "Ondara also themes these apps, which aren't installed: ${optional[*]}"
-            if ! confirm "Install them too?"; then
-                echo "Skipping them. Install them yourself, or run this script again with --yes."
-                kept=()
-                for pkg in "${packages[@]}"; do [ "$pkg" != ghostty ] || kept+=("$pkg"); done
-                packages=("${kept[@]}")
-                kept=()
-                for app in "${fallback[@]}"; do [ "$app" != ghostty ] || kept+=("$app"); done
-                fallback=("${kept[@]}")
-            fi
-        fi
-    elif [ ${#missing[@]} -gt 0 ]; then
-        echo "Ondara themes these apps, which aren't installed: ${missing[*]}"
-        if confirm "Install them now?"; then
-            install_now=true
-        else
-            echo "Skipping them. Install them yourself, or run this script again with --yes."
+install_selected() {
+    local key pkgs=() fallback
+    if item_on ondara; then
+        if ((NODE_OK == 0)); then run "Node.js and npm, to build Ondara" install_node || true; fi
+        if run "Building Ondara" build_ondara; then
+            run "Installing Ondara $ONDARA_VERSION" install_ondara || true
         fi
     fi
-
-    if $install_now; then
-        if [ ${#packages[@]} -gt 0 ]; then
-            new=$(pkgs_missing "${packages[@]}")
-            pkg_install "${packages[@]}" ||
-                echo "Warning: could not install ${packages[*]}" >&2
-            record_pkgs $new
+    # Distribution packages in one go; whatever this system doesn't package has its own step.
+    for key in btop htop starship ghostty chromium git vim neovim; do
+        if item_on "$key" && ! item_present "$key"; then
+            case "$key" in
+                ghostty) have_any ghostty || pkgs+=("$key") ;;
+                starship) command -v starship >/dev/null || pkgs+=("$key") ;;
+                chromium) chromium_present || pkgs+=("$key") ;;
+                *) pkgs+=("$key") ;;
+            esac
         fi
-        for app in "${fallback[@]}"; do
-            case "$app" in
-                starship)
-                    if command -v curl >/dev/null; then
-                        mkdir -p "$HOME/.local/bin"
-                        had_starship=false
-                        if [ -e "$HOME/.local/bin/starship" ]; then had_starship=true; fi
-                        curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin" ||
-                            echo "Warning: could not install Starship" >&2
-                        if ! $had_starship && [ -x "$HOME/.local/bin/starship" ]; then
-                            record file "$HOME/.local/bin/starship"
-                        fi
-                    else
-                        echo "Warning: install curl to get Starship, or see https://starship.rs" >&2
-                    fi ;;
-                ghostty)
-                    new=$(pkgs_missing ghostty)
-                    if [ "$PM" = apt-get ] && command -v curl >/dev/null && install_ghostty_deb; then
-                        record_pkgs $new
-                    elif command -v snap >/dev/null; then
-                        snap_install ghostty --classic ||
-                            echo "Warning: could not install Ghostty" >&2
-                    else
-                        echo "Warning: could not install Ghostty; see https://ghostty.org/docs/install/binary" >&2
-                    fi ;;
-                *) echo "Warning: no package for $app; install it yourself" >&2 ;;
+    done
+    if ((${#pkgs[@]})); then
+        run "Packages: $(labels_of "${pkgs[@]}")" install_packages "${pkgs[@]}" || true
+        for fallback in ${PKG_FALLBACK[@]+"${PKG_FALLBACK[@]}"}; do
+            case "$fallback" in
+                ghostty) run "Ghostty, from $( [[ "$PM" == apt-get ]] && echo "the ghostty-ubuntu .deb" || echo "its snap" )" install_ghostty || true ;;
+                starship) run "Starship, from starship.rs into ~/.local/bin" install_starship || true ;;
+                chromium) run "Chromium, from its snap" install_chromium || true ;;
+                *) failed+=("$(labels_of "$fallback") (no package for it here)") ;;
             esac
         done
     fi
-    command -v ghostty >/dev/null || [ -x /snap/bin/ghostty ] ||
-        echo "Warning: Ghostty is still missing, so Super+Enter won't open a terminal. See https://ghostty.org/docs/install/binary" >&2
-fi
-
-# ---- Web browsers ----
-# Google Chrome and Chromium, each installed when missing.
-# Chromium: the distro package (Debian, Fedora, Arch, openSUSE), or the snap
-#   where the distro only ships that (Ubuntu).
-# Chrome: Google's .deb or .rpm, which also adds Google's repository so system
-#   updates keep it current; on Arch, the AUR package (through paru or yay
-#   when present, otherwise makepkg). Google builds Chrome for x86_64 only.
-
-have_any() {
-    local c
-    for c in "$@"; do
-        if command -v "$c" >/dev/null || [ -x "/snap/bin/$c" ]; then return 0; fi
-    done
-    return 1
+    if item_on chrome && ! item_present chrome; then run "Google Chrome" install_chrome || true; fi
+    if item_on vscode && ! item_present vscode; then run "Visual Studio Code" install_vscode || true; fi
+    if item_on font && ! font_present; then run "JetBrainsMono Nerd Font" install_font || true; fi
+    # After the font, which Ghostty's config names.
+    ! item_on ghostty || run "Ghostty as the default terminal" ghostty_setup || true
+    ! item_on chromium || run "Chromium as the default browser" chromium_setup || true
+    ! item_on starship || run "Starship prompt in the theme's colors" starship_setup || true
+    ! item_on dock || run "Dock on the left" dock_setup || true
+    # After the apps it themes.
+    ! item_on themes || run "Themes and wallpapers" themes_setup || true
+    ! item_on tilers || run "Turning off other tilers" disable_tilers || true
 }
 
-download() {
-    if command -v curl >/dev/null; then curl -fsSL -o "$2" "$1"
-    elif command -v wget >/dev/null; then wget -qO "$2" "$1"
-    else python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2"
-    fi
-}
-
-install_chromium() {
-    local new
-    if pkg_available chromium; then
-        new=$(pkgs_missing chromium)
-        if pkg_install chromium; then
-            record_pkgs $new
-            return 0
-        fi
-    fi
-    if command -v snap >/dev/null; then
-        snap_install chromium && return 0
-    fi
-    return 1
-}
-
-install_chrome() {
-    local tmp status=1 helper new
-    [ "$(uname -m)" = x86_64 ] || { echo "Warning: Google Chrome is only built for x86_64" >&2; return 1; }
-    case "$PM" in
-        pacman) new=$(pkgs_missing google-chrome git base-devel) ;;
-        *) new=$(pkgs_missing google-chrome-stable) ;;
-    esac
-    tmp=$(mktemp -d)
-    chmod 755 "$tmp"   # apt reads local .debs as its unprivileged _apt user
-    case "$PM" in
-        apt-get)
-            download https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb "$tmp/google-chrome.deb" &&
-                pkg_install "$tmp/google-chrome.deb" && status=0 ;;
-        dnf|zypper)
-            # Trust Google's signing key first so the package's signature is checked.
-            download https://dl.google.com/linux/linux_signing_key.pub "$tmp/google.pub" &&
-                sudo rpm --import "$tmp/google.pub" &&
-                download https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm "$tmp/google-chrome.rpm" &&
-                pkg_install "$tmp/google-chrome.rpm" && status=0 ;;
-        pacman)
-            helper=""
-            command -v yay >/dev/null && helper=yay
-            command -v paru >/dev/null && helper=paru
-            if [ -n "$helper" ]; then
-                "$helper" -S --needed --noconfirm google-chrome && status=0
-            else
-                sudo pacman -S --needed --noconfirm git base-devel &&
-                    git clone --depth 1 https://aur.archlinux.org/google-chrome.git "$tmp/google-chrome" &&
-                    (cd "$tmp/google-chrome" && makepkg -si --needed --noconfirm) && status=0
-            fi ;;
-    esac
-    rm -rf "$tmp"
-    record_pkgs $new
-    return $status
-}
-
-if ! $SKIP_APPS; then
-    if ! have_any chromium chromium-browser; then
-        echo "Installing Chromium..."
-        install_chromium || echo "Warning: could not install Chromium; install it with your package manager" >&2
-    fi
-    if ! have_any google-chrome-stable google-chrome; then
-        echo "Installing Google Chrome..."
-        install_chrome || echo "Warning: could not install Google Chrome; see https://www.google.com/chrome/" >&2
-    fi
-fi
-
-# ---- JetBrainsMono Nerd Font ----
-# Ghostty's font (12pt, set in its config below), the top bar's and the Super
-# menu's font, and the icons in Starship's prompt. Goes in ~/.local/share/fonts; skipped when it's already installed.
-NERDFONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz
-NERDFONT_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
-NERDFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-jetbrainsmono-nerd"
-if ! $SKIP_APPS && ! fc-list 2>/dev/null | grep -q 'JetBrainsMono Nerd Font'; then
-    echo "Installing JetBrainsMono Nerd Font..."
-    if python3 - "$NERDFONT_URL" "$NERDFONT_SHA256" "$NERDFONT_DIR" <<'PY'
-import hashlib, io, os, sys, tarfile, urllib.request
-url, sha, dest = sys.argv[1:]
-data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "ondara-install"}), timeout=120).read()
-if hashlib.sha256(data).hexdigest() != sha:
-    sys.exit("JetBrainsMono Nerd Font: checksum mismatch")
-os.makedirs(dest, exist_ok=True)
-with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as archive:
-    for member in archive.getmembers():
-        name = os.path.basename(member.name)
-        if member.isfile() and name.endswith((".ttf", ".txt", ".md")) and not name.startswith("."):
-            with open(os.path.join(dest, name), "wb") as out:
-                out.write(archive.extractfile(member).read())
-PY
-    then
-        fc-cache -f "$NERDFONT_DIR" >/dev/null 2>&1 || true
-        echo "Installed JetBrainsMono Nerd Font to $NERDFONT_DIR"
+finish() {
+    local i
+    printf '\n'
+    if ((${#failed[@]})); then
+        printf '  %s✗ %s of the steps failed:%s %s\n' "$RED" "${#failed[@]}" "$RESET" "$(IFS=';'; echo "${failed[*]}" | sed 's/;/; /g')"
+        printf '  %sRun ./install.sh again to retry; what is done already is skipped.%s\n' "$DIM" "$RESET"
     else
-        echo "Warning: could not install JetBrainsMono Nerd Font; Ghostty keeps its built-in JetBrains Mono" >&2
+        printf '  %s✓ Ondara is set up%s\n' "$CYAN" "$RESET"
     fi
-fi
-
-# ---- App defaults ----
-# Give Ghostty the Nerd Font at 12pt, a 20px background blur and Ondara's
-# transparency, each unless its config sets its own, give GNOME
-# Terminal Ghostty's font and transparency, give btop a transparent background,
-# point Starship's prompt colors at the Ondara theme from ~/.bashrc, and give
-# GNOME back its own fonts where an older version set the Nerd Font. Also make
-# Ghostty the default terminal: first in ~/.config/xdg-terminals.list and
-# GNOME's default-terminal setting, and pin it to the dock. And make Chromium the default browser, in
-# ~/.config/mimeapps.list, and put it first in the dock.
-python3 app-themes/apply.py --defaults ||
-    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors, GNOME's fonts, the default terminal or the default browser" >&2
-
-# ---- Default terminal and browser, system-wide ----
-# On Debian and Ubuntu the x-terminal-emulator command is the default terminal
-# and x-www-browser (gnome-www-browser for GNOME) the default browser. Ghostty's
-# and Chromium's packages register themselves as choices for them. Pick them,
-# once: the record keeps what was chosen before for uninstall.sh, and a later
-# change of yours (sudo update-alternatives --config x-terminal-emulator) stays.
-#   prefer_alternative <name> <pattern its path matches> <what it becomes>
-prefer_alternative() {
-    local name=$1 pattern=$2 label=$3 query path before mode
-    command -v update-alternatives >/dev/null || return 0
-    if grep -q $'^alt\t'"$name"$'\t' "$MANIFEST" 2>/dev/null; then return 0; fi
-    query=$(LC_ALL=C update-alternatives --query "$name" 2>/dev/null || true)
-    path=$(awk -v pattern="$pattern" '$1 == "Alternative:" && $2 ~ pattern {print $2; exit}' <<< "$query")
-    before=$(awk '$1 == "Value:" {print $2; exit}' <<< "$query")
-    if grep -q '^Status: auto' <<< "$query"; then mode=auto; else mode=$before; fi
-    if [ -n "$path" ] && [ "$before" != "$path" ]; then
-        if sudo update-alternatives --set "$name" "$path" >/dev/null; then
-            record alt "$name" "$mode" "$path"
-            echo "Made $label ($name)"
-        else
-            echo "Warning: could not make $path the system's $name" >&2
-        fi
+    printf '\n'
+    if item_on ondara && [[ " ${failed[*]-} " != *" Installing Ondara"* && " ${failed[*]-} " != *" Building Ondara "* ]]; then
+        printf '  %sNext%s      %s\n' "$DIM" "$RESET" "$(restart_hint)"
+        printf '  %sThen%s      Super+Space opens the Super menu · Super+Enter a terminal\n' "$DIM" "$RESET"
     fi
+    if item_on starship; then
+        printf '  %sPrompt%s    Starship starts in terminals you open from now on\n' "$DIM" "$RESET"
+    fi
+    printf '  %sLog%s       %s\n' "$DIM" "$RESET" "$(short_path "$STEP_LOG")"
+    printf '  %sRemove%s    ./uninstall.sh\n' "$DIM" "$RESET"
+    if ((${#todos[@]})); then
+        printf '\n  %sStill needs you%s\n' "$BOLD" "$RESET"
+        for ((i=0; i<${#todos[@]}; i++)); do
+            wrap_text 74 "${todos[i]}" | sed "1s/^/  $((i+1)). /; 1!s/^/     /"
+        done
+    fi
+    printf '\n'
+    ((${#failed[@]} == 0))
 }
-prefer_alternative x-terminal-emulator '/ghostty$' "Ghostty the default terminal"
-prefer_alternative x-www-browser '/chromium(-browser)?$' "Chromium the default browser"
-prefer_alternative gnome-www-browser '/chromium(-browser)?$' "Chromium the default browser"
 
-# ---- Theme wallpapers ----
-# Copy the bundled wallpapers into ~/.local/share/ondara/backgrounds/<theme>/.
-# Files already there are left alone, so images the user added or replaced stay.
-BG_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/ondara/backgrounds"
-if [ -d backgrounds ]; then
-    added=0
-    while IFS= read -r -d '' src; do
-        rel=${src#backgrounds/}
-        [ -e "$BG_DEST/$rel" ] && continue
-        mkdir -p "$BG_DEST/$(dirname "$rel")"
-        cp "$src" "$BG_DEST/$rel" && added=$((added + 1))
-    done < <(find backgrounds -type f -print0)
-    if [ "$added" -gt 0 ]; then
-        echo "Added $added theme wallpapers to $BG_DEST"
-    fi
-fi
-
-# ---- Dock ----
-# A dock on the left that hides itself the way Ubuntu's does with "Auto-hide
-# the Dock" on: it shows while the desktop has room for it and slides away
-# when a window reaches it. Ubuntu Dock and Dash to Dock share the
-# dash-to-dock schema. It is either system-wide (Ubuntu, the Debian and Fedora
-# packages) or inside a Dash to Dock installed from extensions.gnome.org,
-# which needs --schemadir.
-DOCK_SCHEMA=org.gnome.shell.extensions.dash-to-dock
-DOCK_UUID=dash-to-dock@micxgx.gmail.com
-UBUNTU_DOCK_UUID=ubuntu-dock@ubuntu.com
-DATA_ROOTS=("${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share /usr/share)
-
-# Run gsettings against the dock's schema, wherever it lives.
-dock_gsettings() {
-    local verb=$1 root dir
-    shift
-    if gsettings list-keys "$DOCK_SCHEMA" >/dev/null 2>&1; then
-        gsettings "$verb" "$DOCK_SCHEMA" "$@"
-        return
-    fi
-    for root in "${DATA_ROOTS[@]}"; do
-        dir="$root/gnome-shell/extensions/$DOCK_UUID/schemas"
-        if [ -f "$dir/gschemas.compiled" ]; then
-            gsettings --schemadir "$dir" "$verb" "$DOCK_SCHEMA" "$@"
-            return
-        fi
+if ((ASSUME_YES)); then
+    [[ -n "$ONLY_CATS" ]] || ONLY_CATS=core
+    for key in ${ONLY_CATS//,/ }; do
+        for ((c=0; c<${#CATS[@]}; c++)); do [[ "${CAT_KEYS[c]}" != "$key" ]] || set_category "$c" 1; done
     done
-    return 1
-}
-
-extension_installed() {
-    local root
-    for root in "${DATA_ROOTS[@]}"; do
-        [ -d "$root/gnome-shell/extensions/$1" ] && return 0
-    done
-    return 1
-}
-
-# Add an extension to GNOME's enabled list. Editing the setting directly
-# works even before the running shell knows about a brand-new extension
-# (`gnome-extensions enable` would fail then); it takes effect at next login.
-# Fails when the extension was already there or the list can't be written.
-enable_extension() {
-    local now new
-    now=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
-    grep -qF "'$1'" <<< "$now" && return 1
-    new=$(python3 - "$now" "$1" <<'PY'
-import ast, sys
-raw, uuid = sys.argv[1], sys.argv[2]
-items = ast.literal_eval(raw.removeprefix('@as ').strip() or '[]')
-print(repr([*items, uuid]))
-PY
-)
-    gsettings set org.gnome.shell enabled-extensions "$new" 2>/dev/null
-}
-
-# Stock GNOME (Debian, Fedora) has no dock: install Dash to Dock. Ubuntu
-# already has Ubuntu Dock.
-DOCK_NEW=false
-if ! $SKIP_APPS && ! extension_installed "$UBUNTU_DOCK_UUID" && ! extension_installed "$DOCK_UUID"; then
-    PM=""
-    for candidate in apt-get dnf pacman zypper; do
-        if command -v "$candidate" >/dev/null; then PM=$candidate; break; fi
-    done
-    case "$PM" in
-        apt-get) dock_pkg=gnome-shell-extension-dashtodock ;;
-        *) dock_pkg=gnome-shell-extension-dash-to-dock ;;
-    esac
-    if [ -n "$PM" ] && pkg_available "$dock_pkg"; then
-        echo "Installing Dash to Dock, the dock Ondara sets up..."
-        new=$(pkgs_missing "$dock_pkg")
-        if pkg_install "$dock_pkg" && extension_installed "$DOCK_UUID"; then
-            DOCK_NEW=true
-        else
-            echo "Warning: could not install Dash to Dock ($dock_pkg)" >&2
-        fi
-        record_pkgs $new
-    else
-        echo "Warning: no Dash to Dock package for this system, so there is no dock to set up." >&2
-        echo "  Install it from https://extensions.gnome.org/extension/307/dash-to-dock/ and run this script again." >&2
-    fi
-fi
-
-# Ubuntu's session turns Ubuntu Dock on by itself; Dash to Dock needs enabling.
-if ! extension_installed "$UBUNTU_DOCK_UUID" && extension_installed "$DOCK_UUID"; then
-    if enable_extension "$DOCK_UUID"; then
-        record enabled "$DOCK_UUID"
-        echo "Enabled Dash to Dock"
-    fi
-fi
-
-# dock-fixed off is what Ubuntu's "Auto-hide the Dock" switch sets. The dock
-# then dodges windows (intellihide) and comes back when the pointer pushes
-# against the screen edge (autohide). ALL_WINDOWS: any window reaching the
-# dock hides it, not just the focused app's. show-apps-at-top moves the
-# "Show Apps" grid button from the bottom of the dock to the top.
-# Each key's earlier value goes in ~/.local/state/ondara/originals.json, so
-# uninstall.sh can put it back.
-dock_set() {
-    local path=/org/gnome/shell/extensions/dash-to-dock/$1 before=""
-    if command -v dconf >/dev/null; then before=$(dconf read "$path" 2>/dev/null || true); fi
-    dock_gsettings set "$1" "$2" || return 1
-    if command -v dconf >/dev/null; then
-        python3 app-themes/apply.py --remember-dconf "$path" "$before" || true
-    fi
-}
-dock_setup() {
-    dock_set dock-position LEFT &&
-        dock_set dock-fixed false &&
-        dock_set intellihide true &&
-        dock_set intellihide-mode ALL_WINDOWS &&
-        dock_set autohide true &&
-        dock_set show-apps-at-top true
-}
-if dock_setup 2>/dev/null; then
-    echo "Put the dock on the left, hiding when windows need the room"
-    # The hidden dock comes back when the pointer pushes against the screen
-    # edge, and that push is measured from relative motion. A virtual machine's
-    # pointer is an absolute tablet that stops at the edge without pushing, so
-    # there the dock would never come back: show it when the pointer touches
-    # the edge instead.
-    if command -v systemd-detect-virt >/dev/null && systemd-detect-virt --vm --quiet &&
-        [ "$(dock_gsettings get require-pressure-to-show 2>/dev/null)" = "true" ] &&
-        dock_set require-pressure-to-show false 2>/dev/null; then
-        echo "Made the dock show when the pointer touches the edge, as a virtual machine's pointer cannot push against it"
-    fi
-    if $DOCK_NEW; then
-        echo "Log out and back in for the dock to appear."
-    fi
-elif extension_installed "$DOCK_UUID" || extension_installed "$UBUNTU_DOCK_UUID"; then
-    echo "Warning: could not change the dock's settings" >&2
-fi
-
-# Make sure Ondara is in GNOME's enabled list.
-if enable_extension "$UUID"; then
-    echo "Enabled $UUID"
-fi
-
-# After GNOME Shell crashes, gnome-session turns every user extension off with
-# this switch and never turns it back on, so Ondara would stay dead no matter
-# how often it is reinstalled.
-if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = "true" ]; then
-    if gsettings set org.gnome.shell disable-user-extensions false 2>/dev/null; then
-        echo "Turned user extensions back on (GNOME had switched them all off after a shell crash)"
-    else
-        echo "Warning: GNOME has all user extensions switched off; turn them on in the Extensions app." >&2
-    fi
-fi
-
-# Extensions that also tile windows and grab the same shortcuts.
-CONFLICTING=(
-    tiling-assistant@ubuntu.com
-    tiling-assistant@leleat-on-github
-    paperwm@paperwm.github.com
-    paperwm@hedning:matrix.org
-    forge@jmmaranan.com
-    pop-shell@system76.com
-    tilingshell@ferrarodomenico.com
-    gTile@vibou
-)
-
-enabled=$(gnome-extensions list --enabled 2>/dev/null || true)
-disabled=()
-for uuid in "${CONFLICTING[@]}"; do
-    if grep -qxF "$uuid" <<< "$enabled"; then
-        if $KEEP_OTHERS; then
-            echo "Warning: $uuid is enabled and will conflict with Ondara."
-        elif gnome-extensions disable "$uuid"; then
-            disabled+=("$uuid")
-            record ext "$uuid"
-        else
-            echo "Warning: could not disable $uuid; disable it in the Extensions app." >&2
-        fi
-    fi
-done
-
-if [ ${#disabled[@]} -gt 0 ]; then
-    echo
-    echo "Disabled conflicting extensions:"
-    for uuid in "${disabled[@]}"; do
-        echo "  $uuid    (undo: gnome-extensions enable $uuid)"
-    done
-fi
-
-# GNOME Shell keeps an extension's code in memory once loaded, so the new
-# version only runs after the shell restarts.
-echo
-if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
-    echo "Restart GNOME Shell to load it: press Alt+F2, type r, press Enter."
+    apply_flags
+    printf '\n  %sInstalling Ondara %s:%s %s\n\n' "$BOLD" "$ONDARA_VERSION" "$RESET" "${ONLY_CATS//,/, }"
 else
-    echo "Log out and back in to load it (on Wayland GNOME Shell can't reload extension code in place)."
+    [[ -t 0 && -t 1 ]] || die "run this in a terminal, or pass --yes or --only."
+    trap 'printf "\033[?25h"' EXIT
+    set_category 0 1
+    apply_flags
+    while :; do
+        main_menu || { clear_screen; printf '\n  Nothing changed.\n\n'; exit 0; }
+        if (($(selected_count) == 0)); then continue; fi
+        review && break
+    done
+    clear_screen; logo
+    printf '  Setting up Ondara...\n\n'
 fi
+(($(selected_count))) || { printf '\n  Nothing selected. Nothing changed.\n\n'; exit 0; }
+
+STEP_LOG="$(mktemp "${TMPDIR:-/tmp}/ondara-install.XXXXXX")"
+SUDO_KEEPALIVE=""
+cleanup() {
+    stop_tail
+    [[ -z "$SUDO_KEEPALIVE" ]] || kill "$SUDO_KEEPALIVE" 2>/dev/null || true
+    [[ ! -t 1 ]] || printf '\033[?25h'
+}
+trap cleanup EXIT
+
+# Ask for the password once, here in the open, then keep it fresh. Every step
+# runs sudo with -n (shell functions are exported to the scripts the steps run
+# too), so a step that would ask again fails instead of waiting unseen.
+if any_needs_root; then
+    command -v sudo >/dev/null || die "installing software needs sudo, and it isn't here."
+    if [[ -t 0 ]]; then
+        command sudo -v -p "  Your password, to install software: " || die "sudo didn't accept the password; nothing changed."
+        printf '\n'
+    elif ! command sudo -n true 2>/dev/null; then
+        printf '  %sNo terminal to ask for your password: steps that need root will fail.%s\n\n' "$YELLOW" "$RESET"
+    fi
+    ( while kill -0 "$$" 2>/dev/null; do command sudo -n -v 2>/dev/null; sleep 50; done ) >/dev/null 2>&1 &
+    SUDO_KEEPALIVE=$!
+fi
+sudo() { command sudo -n "$@"; }
+export -f sudo
+
+install_selected
+
+status=0
+finish || status=$?
+exit "$status"

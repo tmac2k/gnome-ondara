@@ -12,6 +12,9 @@
 # were (recorded in originals.json and originals-shell.json there) unless you
 # have changed them since.
 #
+# In a terminal it shows what it will do first, asks whether to remove the
+# software too, and then runs each part as one step with its output in a log.
+#
 #   ./uninstall.sh              uninstall, asking before removing apps
 #   ./uninstall.sh --yes        remove the apps without asking
 #   ./uninstall.sh --keep-apps  leave the apps install.sh installed
@@ -34,6 +37,9 @@ for arg in "$@"; do
     esac
 done
 
+INTERACTIVE=false
+if [ -t 0 ] && [ -t 1 ] && ! $DRY_RUN && ! $ASSUME_YES; then INTERACTIVE=true; fi
+
 UUID=ondara@tmac2k.github.io
 if [ -f metadata.json ]; then
     UUID=$(python3 -c 'import json; print(json.load(open("metadata.json"))["uuid"])')
@@ -50,6 +56,7 @@ if [ -f "$STATE_DIR/originals.json" ] || [ -f "$STATE_DIR/originals-shell.json" 
 
 # ---- The extension, app themes, wallpapers, font and data ----
 
+remove_ondara() {
 ONDARA_DRY_RUN=$DRY_RUN ONDARA_PURGE=$PURGE python3 - "$UUID" "$PWD" "$MANIFEST" <<'PY'
 import ast, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -583,13 +590,14 @@ for child in (sorted(STATE.iterdir()) if STATE.is_dir() else ()):
 
 # Keep the record of installed software for the next step; the rest is dealt with.
 if manifest.is_file() and not DRY:
-    software = ["\t".join(e) for e in entries if e[0] in ("pkg", "snap", "file")]
+    software = ["\t".join(e) for e in entries if e[0] in ("pkg", "snap", "file", "repo")]
     if software:
         manifest.write_text("\n".join(software) + "\n")
     else:
         manifest.unlink()
 remove_if_empty(STATE)
 PY
+}
 
 # ---- Software install.sh installed ----
 
@@ -610,11 +618,19 @@ still_installed() {
         pkg) pkg_installed "$a" "$b" ;;
         snap) snap list "$a" >/dev/null 2>&1 ;;
         file) [[ "$a" == "$HOME"/* ]] && [ -f "$a" ] ;;
+        # A package source (or its key) install.sh added: only where those live.
+        repo)
+            case "$a" in
+                /etc/apt/sources.list.d/*|/etc/yum.repos.d/*|/etc/zypp/repos.d/*|/usr/share/keyrings/*) [ -e "$a" ] ;;
+                *) return 1 ;;
+            esac ;;
         *) return 1 ;;
     esac
 }
 
-pm="" pkgs=() snaps=() files=() needed=() from_history=()
+# Asking the package manager what each package would take along takes a few seconds.
+if $INTERACTIVE; then printf '\n  Checking what install.sh installed...\n'; fi
+pm="" pkgs=() snaps=() files=() repos=() needed=() from_history=()
 if [ -f "$MANIFEST" ]; then
     while IFS= read -r line; do
         still_installed "$line" || continue
@@ -623,6 +639,7 @@ if [ -f "$MANIFEST" ]; then
             pkg) pm=$a; pkgs+=("$b") ;;
             snap) snaps+=("$a") ;;
             file) files+=("$a") ;;
+            repo) repos+=("$a") ;;
         esac
     done < "$MANIFEST"
 fi
@@ -728,6 +745,9 @@ keep_needed() {
     esac
 }
 
+if [ ${#pkgs[@]} -gt 0 ]; then keep_needed; fi
+total=$((${#pkgs[@]} + ${#snaps[@]} + ${#files[@]} + ${#repos[@]}))
+
 remove_pkgs() {
     local p
     case "$pm" in
@@ -743,6 +763,73 @@ remove_pkgs() {
     esac
 }
 
+# Everything listed in pkgs, snaps, files and repos. Package sources go only
+# once VS Code, the one they are for, is gone.
+removed_apps=false
+remove_software() {
+    local snap file status=0
+    removed_apps=true
+    if [ ${#pkgs[@]} -gt 0 ]; then
+        remove_pkgs || { echo "Warning: could not remove ${pkgs[*]}" >&2; status=1; }
+    fi
+    for snap in "${snaps[@]}"; do
+        sudo snap remove "$snap" || { echo "Warning: could not remove the $snap snap" >&2; status=1; }
+    done
+    for file in "${files[@]}"; do
+        rm -f -- "$file" && echo "  Removed $file"
+    done
+    if [ ${#repos[@]} -gt 0 ]; then
+        if command -v code >/dev/null; then
+            echo "  Keeping the VS Code package source: VS Code is still installed."
+        else
+            for file in "${repos[@]}"; do
+                sudo rm -f -- "$file" && echo "  Removed $file" || status=1
+            done
+        fi
+    fi
+    return $status
+}
+
+# Keep the record of whatever is still installed, so a later run can remove it.
+prune_manifest() {
+    local remaining
+    if ! $DRY_RUN && [ -f "$MANIFEST" ]; then
+        remaining=$(while IFS= read -r line; do
+            if still_installed "$line"; then printf '%s\n' "$line"; fi
+        done < "$MANIFEST")
+        if [ -n "$remaining" ]; then
+            printf '%s\n' "$remaining" > "$MANIFEST"
+        else
+            rm -f "$MANIFEST"
+            rmdir "$STATE_DIR" 2>/dev/null || true
+        fi
+    fi
+}
+
+# What is left for you to know, one line each.
+closing_notes() {
+    if $removed_apps; then
+        case "$pm" in
+            apt-get) echo "Packages that came along as dependencies are still installed; 'sudo apt autoremove' removes the unused ones." ;;
+            dnf) echo "Packages that came along as dependencies are still installed; 'sudo dnf autoremove' removes the unused ones." ;;
+        esac
+    fi
+    if $no_originals; then
+        echo "Settings Ondara changed before it recorded what they were (versions before"
+        echo "this one) stay as they are: GNOME's light or dark style, accent color and dock;"
+        echo "Ghostty's opacity, blur and font size; btop's transparent background; htop's"
+        echo "color scheme; VS Code's chosen theme."
+    fi
+}
+
+restart_hint() {
+    if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
+        echo "Restart GNOME Shell to unload Ondara's code: press Alt+F2, type r, press Enter."
+    else
+        echo "Log out and back in to unload Ondara's code from GNOME Shell."
+    fi
+}
+
 confirm() {
     local answer
     if $ASSUME_YES; then return 0; fi
@@ -751,14 +838,93 @@ confirm() {
     case "$answer" in [yY]|[yY][eE][sS]) return 0 ;; *) return 1 ;; esac
 }
 
+# ---- In a terminal: a review first, then each part as one step ----
+
+if $INTERACTIVE; then
+    source lib/tui.sh
+    BUTTON_DETAILS=0
+    trap 'stop_tail; printf "\033[?25h"' EXIT
+    width=$(($(term_cols) - 22)); ((width <= 64)) || width=64; ((width >= 30)) || width=30
+    software=("${pkgs[@]}" "${snaps[@]}")
+    for file in "${files[@]}"; do software+=("$(short_path "$file")"); done
+    ((${#repos[@]} == 0)) || software+=("Microsoft's VS Code package source")
+
+    review_table() {
+        local fields=()
+        fields+=("Removes${TAB}the Ondara extension, its colors in your apps,"$'\n'"its wallpapers and font")
+        if $PURGE; then fields+=("Purges${TAB}wallpapers you added under ~/.local/share/ondara"); fi
+        fields+=("Puts back${TAB}settings Ondara changed, unless you have changed"$'\n'"them since")
+        if ((total)); then
+            if $KEEP_APPS; then fields+=("Keeps${TAB}$(wrap_list "$width" "${software[@]}")"$'\n'"(the software install.sh installed)")
+            else fields+=("Software${TAB}$(wrap_list "$width" "${software[@]}")"$'\n'"(install.sh installed these; your settings for them stay)"); fi
+        fi
+        ((${#needed[@]} == 0)) || fields+=("Keeps${TAB}$(wrap_list "$width" "${needed[@]}")"$'\n'"(software installed since depends on them)")
+        summary_table "${fields[@]}"
+    }
+
+    if ((total)) && ! $KEEP_APPS; then
+        clear_screen; logo
+        printf '  %sUninstall Ondara%s\n\n' "$BOLD" "$RESET"
+        review_table
+        printf '\n  %sAlso remove the software install.sh installed?%s\n\n' "$CYAN" "$RESET"
+        buttons "Remove it too" "Keep it" danger && answer=0 || answer=$?
+        ((answer == 0)) || KEEP_APPS=true
+    fi
+    clear_screen; logo
+    printf '  %sUninstall Ondara%s\n\n' "$BOLD" "$RESET"
+    review_table
+    printf '\n  %sUninstall Ondara now?%s\n\n' "$CYAN" "$RESET"
+    buttons "Yes, uninstall" "No, cancel" danger && answer=0 || answer=$?
+    if ((answer != 0)); then clear_screen; printf '\n  Nothing changed.\n\n'; exit 0; fi
+
+    clear_screen; logo
+    printf '  Removing Ondara...\n\n'
+    # Ask for the password once, here in the open: putting back the default
+    # terminal and browser and removing software both need it.
+    if { ((total)) && ! $KEEP_APPS; } || grep -q $'^alt\t' "$MANIFEST" 2>/dev/null; then
+        command sudo -v -p "  Your password, to remove software and put back system defaults: " ||
+            die "sudo didn't accept the password; nothing changed."
+        printf '\n'
+    fi
+    sudo() { command sudo -n "$@"; }
+    STEP_LOG="$(mktemp "${TMPDIR:-/tmp}/ondara-uninstall.XXXXXX")"
+    failed=()
+    step "Removing Ondara and putting your settings back" remove_ondara || failed+=("Removing Ondara")
+    if ((total)) && ! $KEEP_APPS; then
+        step "Removing the software install.sh installed" remove_software || failed+=("Removing software")
+    fi
+    prune_manifest
+
+    printf '\n'
+    if ((${#failed[@]})); then
+        printf '  %s✗ %s of the steps failed:%s %s\n' "$RED" "${#failed[@]}" "$RESET" "$(IFS=';'; echo "${failed[*]}" | sed 's/;/; /g')"
+    else
+        printf '  %s✓ Ondara is uninstalled%s\n' "$CYAN" "$RESET"
+    fi
+    printf '\n  %sNext%s      %s\n' "$DIM" "$RESET" "$(restart_hint)"
+    if ((total)) && $KEEP_APPS; then
+        label="Kept"
+        while IFS= read -r line; do
+            printf '  %s%-9s%s %s\n' "$DIM" "$label" "$RESET" "$line"; label=""
+        done <<< "$(wrap_list "$width" "${software[@]}")"$'\n'"(./uninstall.sh again removes them)"
+    fi
+    printf '  %sLog%s       %s\n' "$DIM" "$RESET" "$(short_path "$STEP_LOG")"
+    notes="$(closing_notes)"
+    if [[ -n "$notes" ]]; then printf '\n'; while IFS= read -r line; do printf '  %s%s%s\n' "$DIM" "$line" "$RESET"; done <<< "$notes"; fi
+    printf '\n'
+    ((${#failed[@]} == 0))
+    exit
+fi
+
+# ---- Without a terminal, or with --yes or --dry-run: a plain report ----
+
+remove_ondara
+
 echo
 echo "Software"
-if [ ${#pkgs[@]} -gt 0 ]; then keep_needed; fi
 if [ ${#needed[@]} -gt 0 ]; then
     echo "  Keeping ${needed[*]}: other software installed since depends on it."
 fi
-total=$((${#pkgs[@]} + ${#snaps[@]} + ${#files[@]}))
-removed_apps=false
 if [ ! -f "$MANIFEST" ] && [ ${#from_history[@]} -eq 0 ]; then
     echo "  There is no record of software installed by install.sh, so none is removed."
     echo "  (Either it installed nothing, or Ondara was installed before it kept a record."
@@ -771,6 +937,7 @@ else
     if [ ${#pkgs[@]} -gt 0 ]; then echo "    packages: ${pkgs[*]}"; fi
     if [ ${#snaps[@]} -gt 0 ]; then echo "    snaps:    ${snaps[*]}"; fi
     if [ ${#files[@]} -gt 0 ]; then echo "    files:    ${files[*]}"; fi
+    if [ ${#repos[@]} -gt 0 ]; then echo "    sources:  ${repos[*]}"; fi
     if [ ${#from_history[@]} -gt 0 ]; then
         echo "  (${from_history[*]}: installed by an install.sh from before it kept a record, as apt's log shows.)"
     fi
@@ -781,50 +948,15 @@ else
     elif ! confirm "  Remove them? Your settings and data for them stay."; then
         echo "  Keeping them. Run ./uninstall.sh again (or with --yes) to remove them."
     else
-        removed_apps=true
-        if [ ${#pkgs[@]} -gt 0 ]; then
-            remove_pkgs || echo "Warning: could not remove ${pkgs[*]}" >&2
-        fi
-        for snap in "${snaps[@]}"; do
-            sudo snap remove "$snap" || echo "Warning: could not remove the $snap snap" >&2
-        done
-        for file in "${files[@]}"; do
-            rm -f -- "$file" && echo "  Removed $file"
-        done
+        remove_software || true
     fi
 fi
 
-# Keep the record of whatever is still installed, so a later run can remove it.
-if ! $DRY_RUN && [ -f "$MANIFEST" ]; then
-    remaining=$(while IFS= read -r line; do
-        if still_installed "$line"; then printf '%s\n' "$line"; fi
-    done < "$MANIFEST")
-    if [ -n "$remaining" ]; then
-        printf '%s\n' "$remaining" > "$MANIFEST"
-    else
-        rm -f "$MANIFEST"
-        rmdir "$STATE_DIR" 2>/dev/null || true
-    fi
-fi
+prune_manifest
 
 if $DRY_RUN; then exit 0; fi
 
 echo
 echo "Ondara is uninstalled."
-if $removed_apps; then
-    case "$pm" in
-        apt-get) echo "Packages that came along as dependencies are still installed; 'sudo apt autoremove' removes the unused ones." ;;
-        dnf) echo "Packages that came along as dependencies are still installed; 'sudo dnf autoremove' removes the unused ones." ;;
-    esac
-fi
-if $no_originals; then
-    echo "Settings Ondara changed before it recorded what they were (versions before"
-    echo "this one) stay as they are: GNOME's light or dark style, accent color and dock;"
-    echo "Ghostty's opacity, blur and font size; btop's transparent background; htop's"
-    echo "color scheme; VS Code's chosen theme."
-fi
-if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
-    echo "Restart GNOME Shell to unload Ondara's code: press Alt+F2, type r, press Enter."
-else
-    echo "Log out and back in to unload Ondara's code from GNOME Shell."
-fi
+closing_notes
+restart_hint
