@@ -113,6 +113,20 @@ the screen) is hidden, since the top bar already shows where you are. Each of
 these can be turned off in the preferences, and GNOME's original settings come
 back when Ondara is disabled.
 
+## Dock
+
+The installer sets up a dock on the left edge of the screen that behaves like
+Ubuntu's with "Auto-hide the Dock" on: it shows while the desktop has room for
+it, and slides away when a window reaches it. Push the pointer against the left
+edge to bring it back. With one centered column the dock stays up; once the
+columns fill the screen it hides.
+
+Ubuntu already has Ubuntu Dock. Elsewhere (Debian, Fedora) the installer
+installs Dash to Dock from your distro's packages and enables it; log out and
+back in for it to appear. `--skip-apps` skips installing it. The installer sets
+the dock's position and hiding on every run, so change them after it if you want
+something else.
+
 ## Lock screen
 
 GNOME turns the screen black almost as soon as it locks. Ondara keeps the lock
@@ -132,8 +146,8 @@ To install from a fresh clone:
 
 This script installs Node.js only if you agree. Node is needed only to compile
 the TypeScript; the installed extension doesn't use it. The script then builds
-Ondara, installs it, moves the dock (Ubuntu Dock or Dash to Dock) to the left
-edge of the screen, and disables any conflicting tiling extensions. If
+Ondara, installs it, sets up the dock (see [Dock](#dock)), and disables any
+conflicting tiling extensions. If
 Node.js 18+ is missing, it offers to install it with your package manager (apt,
 dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
 yourself first.

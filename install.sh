@@ -6,7 +6,7 @@
 #   ./install.sh                           build, install (or update), disable conflicting extensions
 #   ./install.sh --keep-other-tilers       don't disable other extensions
 #   ./install.sh --yes                     answer yes to the Node.js and app install prompts
-#   ./install.sh --skip-apps               don't install Ghostty, Chrome, Chromium or the Nerd Font, or offer htop, btop, vim, nvim, Starship
+#   ./install.sh --skip-apps               don't install Ghostty, Chrome, Chromium, Dash to Dock or the Nerd Font, or offer htop, btop, vim, nvim, Starship
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -21,6 +21,62 @@ for arg in "$@"; do
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
+
+PM=""
+for candidate in apt-get dnf pacman zypper; do
+    if command -v "$candidate" >/dev/null; then PM=$candidate; break; fi
+done
+
+# ---- Record of what this script installs ----
+# uninstall.sh removes only the software listed here, so anything that was
+# already on the machine stays. One tab-separated line per item:
+#   pkg <package manager> <package>    snap <name>    file <path>
+#   ext <uuid>        a conflicting extension this script disabled
+#   enabled <uuid>    an extension this script enabled
+MANIFEST="${XDG_STATE_HOME:-$HOME/.local/state}/ondara/installed"
+
+record() {
+    local line
+    line=$(printf '%s\t' "$@")
+    line=${line%$'\t'}
+    mkdir -p "$(dirname "$MANIFEST")"
+    grep -qxF -- "$line" "$MANIFEST" 2>/dev/null || printf '%s\n' "$line" >> "$MANIFEST"
+}
+
+# The installed package that is, or provides, $1. Fedora's npm is nodejs-npm.
+pkg_name() {
+    case "$PM" in
+        apt-get) [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = installed ] && echo "$1" ;;
+        dnf|zypper) rpm -q --whatprovides "$1" --qf '%{NAME}\n' 2>/dev/null | head -n 1 ;;
+        pacman) pacman -Qq "$1" 2>/dev/null | head -n 1 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Print the packages among "$@" that aren't installed. Call it before an
+# install, then hand its output to record_pkgs afterwards.
+pkgs_missing() {
+    local p
+    for p in "$@"; do
+        [ -n "$(pkg_name "$p" || true)" ] || echo "$p"
+    done
+}
+
+record_pkgs() {
+    local p name
+    for p in "$@"; do
+        name=$(pkg_name "$p" || true)
+        if [ -n "$name" ]; then record pkg "$PM" "$name"; fi
+    done
+}
+
+# Install a snap, recording it unless it was already there.
+snap_install() {
+    local had=false
+    if snap list "$1" >/dev/null 2>&1; then had=true; fi
+    sudo snap install "$@" || return 1
+    if ! $had; then record snap "$1"; fi
+}
 
 # ---- Node.js (only needed to compile the TypeScript sources) ----
 
@@ -54,7 +110,10 @@ if ! node_ok; then
         exit 1
     fi
     case "$answer" in
-        [yY]|[yY][eE][sS]) $cmd ;;
+        [yY]|[yY][eE][sS])
+            new=$(pkgs_missing nodejs npm)
+            $cmd || true
+            record_pkgs $new ;;
         *) echo "Not installing Node.js. Run '$cmd' yourself, then run this script again."; exit 1 ;;
     esac
     if ! node_ok; then
@@ -155,11 +214,6 @@ confirm() {
 export PATH="$HOME/.local/bin:$PATH"
 
 if ! $SKIP_APPS; then
-    PM=""
-    for candidate in apt-get dnf pacman zypper; do
-        if command -v "$candidate" >/dev/null; then PM=$candidate; break; fi
-    done
-
     missing=() packages=() fallback=()
     for entry in $(apps_for "$PM"); do
         app=${entry%%:*} pkg=${entry#*:}
@@ -198,24 +252,32 @@ if ! $SKIP_APPS; then
 
     if $install_now; then
         if [ ${#packages[@]} -gt 0 ]; then
+            new=$(pkgs_missing "${packages[@]}")
             pkg_install "${packages[@]}" ||
                 echo "Warning: could not install ${packages[*]}" >&2
+            record_pkgs $new
         fi
         for app in "${fallback[@]}"; do
             case "$app" in
                 starship)
                     if command -v curl >/dev/null; then
                         mkdir -p "$HOME/.local/bin"
+                        had_starship=false
+                        if [ -e "$HOME/.local/bin/starship" ]; then had_starship=true; fi
                         curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin" ||
                             echo "Warning: could not install Starship" >&2
+                        if ! $had_starship && [ -x "$HOME/.local/bin/starship" ]; then
+                            record file "$HOME/.local/bin/starship"
+                        fi
                     else
                         echo "Warning: install curl to get Starship, or see https://starship.rs" >&2
                     fi ;;
                 ghostty)
+                    new=$(pkgs_missing ghostty)
                     if [ "$PM" = apt-get ] && command -v curl >/dev/null && install_ghostty_deb; then
-                        :
+                        record_pkgs $new
                     elif command -v snap >/dev/null; then
-                        sudo snap install ghostty --classic ||
+                        snap_install ghostty --classic ||
                             echo "Warning: could not install Ghostty" >&2
                     else
                         echo "Warning: could not install Ghostty; see https://ghostty.org/docs/install/binary" >&2
@@ -252,18 +314,27 @@ download() {
 }
 
 install_chromium() {
+    local new
     if pkg_available chromium; then
-        pkg_install chromium && return 0
+        new=$(pkgs_missing chromium)
+        if pkg_install chromium; then
+            record_pkgs $new
+            return 0
+        fi
     fi
     if command -v snap >/dev/null; then
-        sudo snap install chromium && return 0
+        snap_install chromium && return 0
     fi
     return 1
 }
 
 install_chrome() {
-    local tmp status=1 helper
+    local tmp status=1 helper new
     [ "$(uname -m)" = x86_64 ] || { echo "Warning: Google Chrome is only built for x86_64" >&2; return 1; }
+    case "$PM" in
+        pacman) new=$(pkgs_missing google-chrome git base-devel) ;;
+        *) new=$(pkgs_missing google-chrome-stable) ;;
+    esac
     tmp=$(mktemp -d)
     chmod 755 "$tmp"   # apt reads local .debs as its unprivileged _apt user
     case "$PM" in
@@ -289,6 +360,7 @@ install_chrome() {
             fi ;;
     esac
     rm -rf "$tmp"
+    record_pkgs $new
     return $status
 }
 
@@ -358,43 +430,120 @@ if [ -d backgrounds ]; then
     fi
 fi
 
-# ---- Dock on the left ----
-# Ubuntu Dock and Dash to Dock share the dash-to-dock schema. It is either
-# system-wide (Ubuntu, Fedora's RPM) or inside a Dash to Dock installed from
-# extensions.gnome.org, which needs --schemadir. No dock, nothing to do.
+# ---- Dock ----
+# A dock on the left that hides itself the way Ubuntu's does with "Auto-hide
+# the Dock" on: it shows while the desktop has room for it and slides away
+# when a window reaches it. Ubuntu Dock and Dash to Dock share the
+# dash-to-dock schema. It is either system-wide (Ubuntu, the Debian and Fedora
+# packages) or inside a Dash to Dock installed from extensions.gnome.org,
+# which needs --schemadir.
 DOCK_SCHEMA=org.gnome.shell.extensions.dash-to-dock
-dock_left() {
+DOCK_UUID=dash-to-dock@micxgx.gmail.com
+UBUNTU_DOCK_UUID=ubuntu-dock@ubuntu.com
+DATA_ROOTS=("${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share /usr/share)
+
+# Run gsettings against the dock's schema, wherever it lives.
+dock_gsettings() {
+    local verb=$1 root dir
+    shift
     if gsettings list-keys "$DOCK_SCHEMA" >/dev/null 2>&1; then
-        gsettings set "$DOCK_SCHEMA" dock-position LEFT && return 0
+        gsettings "$verb" "$DOCK_SCHEMA" "$@"
+        return
     fi
-    local root dir
-    for root in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share /usr/share; do
-        dir="$root/gnome-shell/extensions/dash-to-dock@micxgx.gmail.com/schemas"
+    for root in "${DATA_ROOTS[@]}"; do
+        dir="$root/gnome-shell/extensions/$DOCK_UUID/schemas"
         if [ -f "$dir/gschemas.compiled" ]; then
-            gsettings --schemadir "$dir" set "$DOCK_SCHEMA" dock-position LEFT && return 0
+            gsettings --schemadir "$dir" "$verb" "$DOCK_SCHEMA" "$@"
+            return
         fi
     done
     return 1
 }
-if dock_left; then
-    echo "Put the dock on the left"
-fi
 
-# Make sure Ondara is in GNOME's enabled list. Editing the setting directly
+extension_installed() {
+    local root
+    for root in "${DATA_ROOTS[@]}"; do
+        [ -d "$root/gnome-shell/extensions/$1" ] && return 0
+    done
+    return 1
+}
+
+# Add an extension to GNOME's enabled list. Editing the setting directly
 # works even before the running shell knows about a brand-new extension
 # (`gnome-extensions enable` would fail then); it takes effect at next login.
-ENABLED_NOW=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
-if ! grep -qF "'$UUID'" <<< "$ENABLED_NOW"; then
-    NEW_LIST=$(python3 - "$ENABLED_NOW" "$UUID" <<'PY'
+# Fails when the extension was already there or the list can't be written.
+enable_extension() {
+    local now new
+    now=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")
+    grep -qF "'$1'" <<< "$now" && return 1
+    new=$(python3 - "$now" "$1" <<'PY'
 import ast, sys
 raw, uuid = sys.argv[1], sys.argv[2]
 items = ast.literal_eval(raw.removeprefix('@as ').strip() or '[]')
 print(repr([*items, uuid]))
 PY
 )
-    if gsettings set org.gnome.shell enabled-extensions "$NEW_LIST" 2>/dev/null; then
-        echo "Enabled $UUID"
+    gsettings set org.gnome.shell enabled-extensions "$new" 2>/dev/null
+}
+
+# Stock GNOME (Debian, Fedora) has no dock: install Dash to Dock. Ubuntu
+# already has Ubuntu Dock.
+DOCK_NEW=false
+if ! $SKIP_APPS && ! extension_installed "$UBUNTU_DOCK_UUID" && ! extension_installed "$DOCK_UUID"; then
+    PM=""
+    for candidate in apt-get dnf pacman zypper; do
+        if command -v "$candidate" >/dev/null; then PM=$candidate; break; fi
+    done
+    case "$PM" in
+        apt-get) dock_pkg=gnome-shell-extension-dashtodock ;;
+        *) dock_pkg=gnome-shell-extension-dash-to-dock ;;
+    esac
+    if [ -n "$PM" ] && pkg_available "$dock_pkg"; then
+        echo "Installing Dash to Dock, the dock Ondara sets up..."
+        new=$(pkgs_missing "$dock_pkg")
+        if pkg_install "$dock_pkg" && extension_installed "$DOCK_UUID"; then
+            DOCK_NEW=true
+        else
+            echo "Warning: could not install Dash to Dock ($dock_pkg)" >&2
+        fi
+        record_pkgs $new
+    else
+        echo "Warning: no Dash to Dock package for this system, so there is no dock to set up." >&2
+        echo "  Install it from https://extensions.gnome.org/extension/307/dash-to-dock/ and run this script again." >&2
     fi
+fi
+
+# Ubuntu's session turns Ubuntu Dock on by itself; Dash to Dock needs enabling.
+if ! extension_installed "$UBUNTU_DOCK_UUID" && extension_installed "$DOCK_UUID"; then
+    if enable_extension "$DOCK_UUID"; then
+        record enabled "$DOCK_UUID"
+        echo "Enabled Dash to Dock"
+    fi
+fi
+
+# dock-fixed off is what Ubuntu's "Auto-hide the Dock" switch sets. The dock
+# then dodges windows (intellihide) and comes back when the pointer pushes
+# against the screen edge (autohide). ALL_WINDOWS: any window reaching the
+# dock hides it, not just the focused app's.
+dock_setup() {
+    dock_gsettings set dock-position LEFT &&
+        dock_gsettings set dock-fixed false &&
+        dock_gsettings set intellihide true &&
+        dock_gsettings set intellihide-mode ALL_WINDOWS &&
+        dock_gsettings set autohide true
+}
+if dock_setup 2>/dev/null; then
+    echo "Put the dock on the left, hiding when windows need the room"
+    if $DOCK_NEW; then
+        echo "Log out and back in for the dock to appear."
+    fi
+elif extension_installed "$DOCK_UUID" || extension_installed "$UBUNTU_DOCK_UUID"; then
+    echo "Warning: could not change the dock's settings" >&2
+fi
+
+# Make sure Ondara is in GNOME's enabled list.
+if enable_extension "$UUID"; then
+    echo "Enabled $UUID"
 fi
 
 # After GNOME Shell crashes, gnome-session turns every user extension off with
@@ -428,6 +577,7 @@ for uuid in "${CONFLICTING[@]}"; do
             echo "Warning: $uuid is enabled and will conflict with Ondara."
         elif gnome-extensions disable "$uuid"; then
             disabled+=("$uuid")
+            record ext "$uuid"
         else
             echo "Warning: could not disable $uuid; disable it in the Extensions app." >&2
         fi
