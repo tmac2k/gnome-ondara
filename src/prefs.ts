@@ -10,7 +10,7 @@ import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/ex
 
 import {allPalettes, DEFAULT_THEME, type Palette} from './core/menu/palette.js';
 import {addBackground, backgroundLabel, backgroundsDir, chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './adapters/backgrounds.js';
-import {DOCK_CHOICES, DockService, dockTransparencyLabel} from './adapters/dock.js';
+import {DOCK_CHOICES, DOCK_ICON_SIZES, DockService, dockTransparencyLabel} from './adapters/dock.js';
 import {loadImportedThemes} from './adapters/imported-themes.js';
 import {DEFAULT_FLOAT_RULES, parseRules, type FloatRule} from './core/rules.js';
 
@@ -417,7 +417,7 @@ function isModifierKey(keyval: number): boolean {
     return names.some(n => Gdk.keyval_from_name(n) === keyval);
 }
 
-/** Appearance › Dock: the dock's transparency, the same choices as the Super menu. */
+/** Appearance › Dock: the dock's transparency and icon size, the same choices as the Super menu. */
 function dockGroup(): Adw.PreferencesGroup | null {
     const dock = new DockService();
     if (!dock.available)
@@ -441,9 +441,24 @@ function dockGroup(): Adw.PreferencesGroup | null {
         return best;
     };
     let syncing = false;
+    const sizeRow = new Adw.ComboRow({
+        title: 'Icon Size',
+        model: Gtk.StringList.new(DOCK_ICON_SIZES.map(px => `${px} px`)),
+    });
+    // A size set elsewhere (say 44) shows as the nearest choice.
+    const sizeIndex = () => {
+        const now = dock.iconSize;
+        let best = 0;
+        DOCK_ICON_SIZES.forEach((px, j) => {
+            if (Math.abs(px - now) < Math.abs(DOCK_ICON_SIZES[best] - now))
+                best = j;
+        });
+        return best;
+    };
     const sync = () => {
         syncing = true;
         row.selected = index();
+        sizeRow.selected = sizeIndex();
         syncing = false;
     };
     sync();
@@ -453,8 +468,14 @@ function dockGroup(): Adw.PreferencesGroup | null {
         if (!syncing && want !== undefined && want !== dock.transparency)
             dock.setTransparency(want);
     });
+    sizeRow.connect('notify::selected', () => {
+        const want = DOCK_ICON_SIZES[sizeRow.selected];
+        if (!syncing && want !== undefined && want !== dock.iconSize)
+            dock.setIconSize(want);
+    });
     row.connect('destroy', () => dock.destroy());
     g.add(row);
+    g.add(sizeRow);
     return g;
 }
 

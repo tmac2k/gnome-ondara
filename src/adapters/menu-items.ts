@@ -14,7 +14,7 @@ import {formatAccels} from '../core/menu/keys.js';
 import {Categories, ROOT, type MenuItem} from '../core/menu/model.js';
 import {allPalettes} from '../core/menu/palette.js';
 import {backgroundLabel} from './backgrounds.js';
-import {DOCK_CHOICES, DOCK_EXTENSION_UUIDS, dockTransparencyLabel, type DockService, type DockTransparency} from './dock.js';
+import {DOCK_CHOICES, DOCK_EXTENSION_UUIDS, DOCK_ICON_SIZES, dockTransparencyLabel, type DockService, type DockTransparency} from './dock.js';
 import type {Action} from './keybindings.js';
 import type {SettingsAdapter, WindowMode} from './settings.js';
 import type {OmarchyKind, ThemeService} from './theme.js';
@@ -139,7 +139,7 @@ function importItems(ctx: MenuContext): MenuItem[] {
     const installed = new Set(t.imported.map(p => p.id));
     const busy = t.busy;
     const items: MenuItem[] = [
-        category(Categories.importThemes, 'Import Omarchy Themes', 'folder-download-symbolic', 5, Categories.appearance,
+        category(Categories.importThemes, 'Import Omarchy Themes', 'folder-download-symbolic', 6, Categories.appearance,
             ['omarchy', 'import', 'download', 'install', 'themes', 'community']),
         category(Categories.importOfficial, 'Official Themes', 'starred-symbolic', 3, Categories.importThemes,
             ['omarchy', 'official']),
@@ -192,7 +192,7 @@ function uninstallItems(ctx: MenuContext): MenuItem[] {
     if (imported.length === 0)
         return [];
     const items: MenuItem[] = [
-        category(Categories.uninstallThemes, 'Uninstall Themes', 'user-trash-symbolic', 6, Categories.appearance,
+        category(Categories.uninstallThemes, 'Uninstall Themes', 'user-trash-symbolic', 7, Categories.appearance,
             ['uninstall', 'remove', 'delete', 'omarchy', 'themes']),
         {
             id: 'uninstall:all',
@@ -264,6 +264,31 @@ function dockItems(ctx: MenuContext): MenuItem[] {
         current: value === now,
         keepOpen: true,
         run: () => ctx.dock.setTransparency(value),
+    }));
+    items.push(...dockIconItems(ctx));
+    return items;
+}
+
+/** Appearance › Dock Icon Size: the icons' size in pixels. */
+function dockIconItems(ctx: MenuContext): MenuItem[] {
+    const now = ctx.dock.iconSize;
+    const items: MenuItem[] = [
+        category(Categories.dockIcons, 'Dock Icon Size', 'zoom-in-symbolic', 5, Categories.appearance,
+            ['dock', 'icon', 'size', 'scale', 'big', 'small', 'dash']),
+    ];
+    items[0].hint = `${now} px`;
+    DOCK_ICON_SIZES.forEach((px, i) => items.push({
+        id: `dock-icons:${px}`,
+        title: `${px} px`,
+        subtitle: px === 48 ? 'The dock\'s default size' : px < 48 ? 'Smaller than the default' : 'Larger than the default',
+        kind: 'action',
+        parent: Categories.dockIcons,
+        order: i,
+        icon: 'zoom-in-symbolic',
+        keywords: ['dock', 'icon', 'size'],
+        current: px === now,
+        keepOpen: true,
+        run: () => ctx.dock.setIconSize(px),
     }));
     return items;
 }

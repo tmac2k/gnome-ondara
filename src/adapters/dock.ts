@@ -2,6 +2,8 @@
 // Dash to Dock share the dash-to-dock schema: `transparency-mode` picks
 // DEFAULT (the shell theme's look), DYNAMIC (see-through until a window
 // touches it) or FIXED, and `background-opacity` is FIXED's opacity.
+// `dash-max-icon-size` is the icons' size, which the dock shrinks below when
+// they do not all fit.
 //
 // Where the schema lives depends on the distro:
 // - Ubuntu: ubuntu-dock ships it system-wide (/usr/share/glib-2.0/schemas).
@@ -26,6 +28,12 @@ export const DOCK_OPACITIES = [1, 0.8, 0.6, 0.4, 0.2, 0] as const;
 
 /** Ondara's starting transparency, for a dock nobody has set yet. */
 export const DOCK_DEFAULT_OPACITY = 0.4;
+
+/** The icon sizes on offer, in pixels. The schema allows 16 to 64. */
+export const DOCK_ICON_SIZES = [24, 32, 40, 48, 56, 64] as const;
+
+const ICON_SIZE_KEY = 'dash-max-icon-size';
+const WATCHED_KEYS = ['transparency-mode', 'background-opacity', ICON_SIZE_KEY];
 
 /** Every choice, in menu order. */
 export const DOCK_CHOICES: DockTransparency[] = ['default', 'dynamic', ...DOCK_OPACITIES];
@@ -91,6 +99,18 @@ export class DockService {
         });
     }
 
+    /** The icons' size in pixels (the most the dock draws them at). */
+    get iconSize(): number {
+        return this._dock()?.get_int(ICON_SIZE_KEY) ?? 48;
+    }
+
+    setIconSize(px: number): void {
+        const s = this._dock();
+        if (!s)
+            return;
+        changeRemembered(s, [ICON_SIZE_KEY], () => s.set_int(ICON_SIZE_KEY, Math.min(64, Math.max(16, Math.round(px)))));
+    }
+
     /**
      * Set `value` unless the user already chose a transparency (either key
      * holds a user value). False when there is no dock to set.
@@ -104,13 +124,13 @@ export class DockService {
         return true;
     }
 
-    /** Call `cb` when the dock's transparency changes (from here or elsewhere). */
+    /** Call `cb` when the dock's transparency or icon size changes (from here or elsewhere). */
     onChanged(cb: () => void): void {
         const s = this._dock();
         if (!s || this._changedId)
             return;
         this._changedId = s.connect('changed', (_s: Gio.Settings, key: string) => {
-            if (key === 'transparency-mode' || key === 'background-opacity')
+            if (WATCHED_KEYS.includes(key))
                 cb();
         });
     }

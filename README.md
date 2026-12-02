@@ -232,7 +232,7 @@ Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
 
 Every other setting Ondara changes goes back to what it was before Ondara
 first changed it: GNOME's light or dark style, accent color and wallpaper, the
-dock's position, hiding and transparency, GNOME Terminal's and Ptyxis's
+dock's position, hiding, transparency and icon size, GNOME Terminal's and Ptyxis's
 colors, the lines Ondara set in Ghostty's, btop's and htop's configs (font,
 size, blur, opacity, theme, background, color scheme) and VS Code's color
 theme. Ondara records each one's earlier value in `~/.local/state/ondara/`
