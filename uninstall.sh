@@ -793,8 +793,17 @@ remove_pkgs() {
     esac
 }
 
-# Everything listed in pkgs, snaps, files and repos. Package sources go only
-# once VS Code, the one they are for, is gone.
+# The app a package source install.sh added is for, as "<command>\t<label>":
+# the scottames/ghostty COPR for Ghostty, the rest (Microsoft's) for VS Code.
+repo_app() {
+    case "$1" in
+        *scottames:ghostty*) printf 'ghostty\tthe scottames/ghostty COPR' ;;
+        *) printf "code\tMicrosoft's VS Code package source" ;;
+    esac
+}
+
+# Everything listed in pkgs, snaps, files and repos. A package source goes only
+# once the app it is for is gone.
 removed_apps=false
 remove_software() {
     local snap file status=0
@@ -808,15 +817,15 @@ remove_software() {
     for file in "${files[@]}"; do
         rm -f -- "$file" && echo "  Removed $file"
     done
-    if [ ${#repos[@]} -gt 0 ]; then
-        if command -v code >/dev/null; then
-            echo "  Keeping the VS Code package source: VS Code is still installed."
+    local app label
+    for file in "${repos[@]}"; do
+        IFS=$'\t' read -r app label <<< "$(repo_app "$file")"
+        if command -v "$app" >/dev/null; then
+            echo "  Keeping $label: $app is still installed."
         else
-            for file in "${repos[@]}"; do
-                sudo rm -f -- "$file" && echo "  Removed $file" || status=1
-            done
+            sudo rm -f -- "$file" && echo "  Removed $file" || status=1
         fi
-    fi
+    done
     return $status
 }
 
@@ -877,7 +886,7 @@ if $INTERACTIVE; then
     width=$(($(term_cols) - 22)); ((width <= 64)) || width=64; ((width >= 30)) || width=30
     software=("${pkgs[@]}" "${snaps[@]}")
     for file in "${files[@]}"; do software+=("$(short_path "$file")"); done
-    ((${#repos[@]} == 0)) || software+=("Microsoft's VS Code package source")
+    for file in "${repos[@]}"; do software+=("$(repo_app "$file" | cut -f2)"); done
 
     review_table() {
         local fields=()

@@ -35,7 +35,19 @@ install_packages() {
 # Debian and Ubuntu don't package Ghostty. ghostty.org points them at the
 # community .deb builds from mkasberg/ghostty-ubuntu, whose installer picks the
 # build for this release and architecture. It downloads into the current
-# directory, so it runs from a temporary one. Elsewhere, the Ghostty snap.
+# directory, so it runs from a temporary one. Fedora doesn't package it
+# either; ghostty.org points it at the scottames/ghostty COPR, added here as
+# the same file "dnf copr enable" writes and recorded, so uninstall.sh removes
+# it with Ghostty. Elsewhere, the Ghostty snap.
+GHOSTTY_COPR_REPO="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:scottames:ghostty.repo"
+
+ghostty_copr_repo() {
+    local url=https://download.copr.fedorainfracloud.org/results/scottames/ghostty
+    printf '[copr:copr.fedorainfracloud.org:scottames:ghostty]\nname=Copr repo for ghostty owned by scottames\nbaseurl=%s/fedora-$releasever-$basearch/\ntype=rpm-md\nskip_if_unavailable=True\ngpgcheck=1\ngpgkey=%s/pubkey.gpg\nrepo_gpgcheck=0\nenabled=1\nenabled_metadata=1\n' \
+        "$url" "$url" | put_repo_file "$GHOSTTY_COPR_REPO" 644 || return 1
+    pkg_refresh
+}
+
 install_ghostty_deb() {
     local tmp status=0
     tmp=$(mktemp -d) || return 1
@@ -54,6 +66,9 @@ install_ghostty() {
     if [ "$PM" = apt-get ] && install_ghostty_deb; then
         # shellcheck disable=SC2086
         record_pkgs $new
+    elif [ "$PM" = dnf ]; then
+        if ! pkg_available ghostty; then ghostty_copr_repo || return 1; fi
+        pkg_install_recorded ghostty
     elif command -v snap >/dev/null; then
         snap_install ghostty --classic
     else

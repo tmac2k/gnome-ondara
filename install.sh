@@ -443,6 +443,9 @@ review_fields() {
     if item_on vscode && [[ "$PM" == apt-get || "$PM" == dnf || "$PM" == zypper ]] && ! pkg_available code; then
         REVIEW_FIELDS+=("Adds${TAB}Microsoft's package source for VS Code")
     fi
+    if item_on ghostty && [[ "$PM" == dnf ]] && ! have_any ghostty && ! pkg_available ghostty; then
+        REVIEW_FIELDS+=("Adds${TAB}the scottames/ghostty COPR, for Ghostty")
+    fi
     if item_on chrome && [[ "$PM" != pacman ]]; then
         REVIEW_FIELDS+=("Adds${TAB}Google's package source, with Chrome")
     fi
@@ -517,7 +520,7 @@ install_selected() {
         run "Packages: $(labels_of "${pkgs[@]}")" install_packages "${pkgs[@]}" || true
         for fallback in ${PKG_FALLBACK[@]+"${PKG_FALLBACK[@]}"}; do
             case "$fallback" in
-                ghostty) run "Ghostty, from $( [[ "$PM" == apt-get ]] && echo "the ghostty-ubuntu .deb" || echo "its snap" )" install_ghostty || true ;;
+                ghostty) run "Ghostty, from $(case "$PM" in apt-get) echo "the ghostty-ubuntu .deb" ;; dnf) echo "the scottames/ghostty COPR" ;; *) echo "its snap" ;; esac)" install_ghostty || true ;;
                 starship) run "Starship, from starship.rs into ~/.local/bin" install_starship || true ;;
                 chromium) run "Chromium, from its snap" install_chromium || true ;;
                 *) failed+=("$(labels_of "$fallback") (no package for it here)") ;;

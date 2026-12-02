@@ -197,8 +197,9 @@ What each part does:
   them in apps you open from then on. Delete the block to get rounded corners back.
 - **Ghostty** is what Super+Enter opens. It comes from your package manager,
   or on Debian and Ubuntu the community `.deb` from
-  [ghostty-ubuntu](https://github.com/mkasberg/ghostty-ubuntu), or else its
-  snap. It gets the Nerd Font at 12pt, a 20px background blur and 75% opacity,
+  [ghostty-ubuntu](https://github.com/mkasberg/ghostty-ubuntu), on Fedora the
+  [scottames/ghostty](https://copr.fedorainfracloud.org/coprs/scottames/ghostty/)
+  COPR (which uninstall.sh removes with Ghostty), or else its snap. It gets the Nerd Font at 12pt, a 20px background blur and 75% opacity,
   each only when your Ghostty config doesn't set it already. It becomes the
   default terminal (`~/.config/xdg-terminals.list`, GNOME's default-terminal
   setting, and on Debian and Ubuntu `x-terminal-emulator`) and is pinned to the
@@ -267,8 +268,8 @@ that something you installed yourself depends on. On Debian and Ubuntu it also
 finds what versions of the installer from before this list installed, from
 apt's log (`/var/log/apt/history.log`): packages from transactions you ran
 with exactly the installer's `apt-get install -y` command. Your settings and
-data for the removed apps stay. Microsoft's VS Code package source goes once
-VS Code is gone. Pass `--yes` to remove without being asked,
+data for the removed apps stay. A package source the installer added (Microsoft's
+for VS Code, the Ghostty COPR) goes once its app is gone. Pass `--yes` to remove without being asked,
 `--keep-apps` to keep the software, or `--dry-run` to see what would happen
 without changing anything.
 
