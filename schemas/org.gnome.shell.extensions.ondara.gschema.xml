@@ -183,7 +183,7 @@
     <key name="theme-backgrounds" type="a{ss}">
       <default>{}</default>
       <summary>Each theme's wallpaper</summary>
-      <description>Theme id to a file name in ~/.local/share/ondara/backgrounds/&lt;theme&gt;/, or '' for the theme's solid background color. A theme with no entry uses its first image.</description>
+      <description>Theme id to a file name in ~/.local/share/ondara/backgrounds/&lt;theme&gt;/, or '' for the theme's solid background color. A theme with no entry uses its default image.</description>
     </key>
     <key name="menu-usage" type="s">
       <default>''</default>
