@@ -268,6 +268,13 @@ for kind, other in ((e[0], e[1]) for e in entries if len(e) == 2):
         step(f"Turn {other} off, which installing Ondara turned on",
              lambda other=other: set_enabled([u for u in enabled_extensions() if u != other]))
 
+# Dock settings install.sh turned off (dock), where they are still off.
+DOCK = "/org/gnome/shell/extensions/dash-to-dock/"
+for key in (e[1] for e in entries if len(e) == 2 and e[0] == "dock"):
+    if shutil.which("dconf") and out("dconf", "read", DOCK + key) == "false":
+        step(f"Reset the dock's {key}, which installing Ondara turned off",
+             lambda key=key: call("dconf", "reset", DOCK + key))
+
 # ---------------------------------------------------------------- app themes
 
 section("App themes")
@@ -328,8 +335,8 @@ if profile and shutil.which("dconf"):
         step("Reset GNOME Terminal's " + ", ".join(keys),
              lambda: [call("dconf", "reset", path + key) for key in keys])
 
-# GNOME's interface, document, monospace and titlebar fonts, where they still
-# hold the Nerd Font Ondara set.
+# GNOME's monospace font (and the interface, document and titlebar fonts older
+# versions set), where they still hold the Nerd Font Ondara set.
 if shutil.which("dconf"):
     try:
         written = json.loads(read(STATE / "system-font.json") or "{}")
@@ -339,6 +346,70 @@ if shutil.which("dconf"):
     if paths:
         step("Reset GNOME's " + ", ".join(path.rsplit("/", 1)[1] for path in paths),
              lambda: [call("dconf", "reset", path) for path in paths])
+
+# The default terminal, where it is still the Ghostty that install.sh chose.
+try:
+    chosen = json.loads(read(STATE / "default-terminal.json") or "{}")
+except ValueError:
+    chosen = {}
+for target, change in chosen.items():
+    previous, wrote = change.get("previous"), change.get("written")
+    if target.startswith("/org/"):
+        if not shutil.which("dconf") or out("dconf", "read", target) != wrote:
+            continue
+        name = "GNOME's default terminal " + target.rsplit("/", 1)[1]
+        if previous is None:
+            step(f"Reset {name}", lambda target=target: call("dconf", "reset", target))
+        else:
+            step(f"Set {name} back to {previous}",
+                 lambda target=target, previous=previous: call("dconf", "write", target, previous))
+    else:
+        path = Path(target)
+        if not path.is_file() or read(path) != wrote:
+            continue
+        if previous is None:
+            remove(path)
+        else:
+            step(f"Take Ghostty back off the top of {short(path)}",
+                 lambda path=path, previous=previous: write(path, previous))
+for name, before, ours in (e[1:] for e in entries if len(e) == 4 and e[0] == "alt"):
+    query = out("update-alternatives", "--query", name) or ""
+    if re.search(r"^Value: " + re.escape(ours) + "$", query, re.M):
+        choice = ["--auto", name] if before == "auto" else ["--set", name, before]
+        step(f"Set the system's {name} back to {'its automatic choice' if before == 'auto' else before}",
+             lambda choice=choice: call("sudo", "update-alternatives", *choice, timeout=300))
+
+# The default browser and its place in the dock, where they are still the
+# Chromium that install.sh set.
+try:
+    browser = json.loads(read(STATE / "default-browser.json") or "{}")
+except ValueError:
+    browser = {}
+for target, types in (browser.get("mime") or {}).items():
+    path, in_defaults, restored, kept = Path(target), False, [], []
+    for line in read(path).splitlines():
+        if line.strip().startswith("["):
+            in_defaults = line.strip() == "[Default Applications]"
+        mime, _, app = (part.strip() for part in line.partition("="))
+        change = types.get(mime) if in_defaults else None
+        if change and app.rstrip(";") == change.get("written") and mime not in restored:
+            restored.append(mime)
+            if change.get("previous") is not None:
+                kept.append(f"{mime}={change['previous']}")
+        else:
+            kept.append(line)
+    if not restored:
+        continue
+    if [line.strip() for line in kept if line.strip()] in ([], ["[Default Applications]"]):
+        remove(path)
+    else:
+        step(f"Put back the apps that opened {', '.join(restored)} in {short(path)}",
+             lambda path=path, kept=kept: write(path, "\n".join(kept) + "\n"))
+docked = browser.get("dock")
+favorites = value(out("gsettings", "get", SHELL, "favorite-apps"))
+if docked and isinstance(favorites, list) and docked in favorites:
+    step(f"Take {docked} back out of the dock",
+         lambda: call("gsettings", "set", SHELL, "favorite-apps", str([f for f in favorites if f != docked])))
 
 # Vim and Neovim
 vim, nvim = HOME / ".vim", CONFIG / (os.environ.get("NVIM_APPNAME") or "nvim")

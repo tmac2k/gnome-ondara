@@ -118,13 +118,15 @@ back when Ondara is disabled.
 The installer sets up a dock on the left edge of the screen that behaves like
 Ubuntu's with "Auto-hide the Dock" on: it shows while the desktop has room for
 it, and slides away when a window reaches it. Push the pointer against the left
-edge to bring it back. With one centered column the dock stays up; once the
-columns fill the screen it hides.
+edge to bring it back; in a virtual machine, where the pointer cannot push,
+touching the edge is enough. With one centered column the dock stays up; once the
+columns fill the screen it hides. The Show Apps button sits at the top of the
+dock rather than the bottom.
 
 Ubuntu already has Ubuntu Dock. Elsewhere (Debian, Fedora) the installer
 installs Dash to Dock from your distro's packages and enables it; log out and
 back in for it to appear. `--skip-apps` skips installing it. The installer sets
-the dock's position and hiding on every run, so change them after it if you want
+the dock's position, hiding and Show Apps placement on every run, so change them after it if you want
 something else.
 
 ## Lock screen
@@ -153,12 +155,19 @@ dnf, pacman or zypper). Pass `--yes` to skip the question, or install Node.js
 yourself first.
 
 It always installs Ghostty when it's missing, since Super+Enter opens it, and
-offers to install the other terminal apps Ondara themes: htop, btop, vim,
-Neovim and Starship. It uses your package manager where it can. Where Starship
+makes it the default terminal: first in `~/.config/xdg-terminals.list`, GNOME's
+default-terminal setting, and on Debian and Ubuntu the system's
+`x-terminal-emulator`. It does this once, so a different terminal you pick
+afterwards stays. It offers to install the other terminal apps Ondara themes:
+htop, btop, vim, Neovim and Starship. It uses your package manager where it can. Where Starship
 isn't packaged it runs Starship's own installer into `~/.local/bin`, and where
 Ghostty isn't packaged it installs the Ghostty snap if snap is available.
 
-It also installs Google Chrome and Chromium when they're missing. Chromium comes
+It also installs Google Chrome and Chromium when they're missing, makes
+Chromium the default browser (in `~/.config/mimeapps.list`, and on Debian and
+Ubuntu the system's `x-www-browser`) and puts it first in the dock. It does
+this once, so a different browser you pick afterwards stays, and so does
+Chromium off the dock if you unpin it. Chromium comes
 from your distro's packages, or the snap on Ubuntu, which ships it only as a
 snap. Chrome comes from Google's `.deb` (Debian, Ubuntu) or `.rpm` (Fedora,
 openSUSE), which adds Google's repository so system updates keep it current.
@@ -170,9 +179,10 @@ It also installs JetBrainsMono Nerd Font 3.5.1 into
 after checking the download's SHA-256. Ghostty gets the Nerd Font at 12pt, a
 20px background blur and 75% opacity. Each of these is set only when your
 Ghostty config doesn't already set it, and GNOME Terminal follows Ghostty's
-font. The Nerd Font also becomes GNOME's system font: the interface, document,
-monospace and legacy titlebar fonts, each at the size it had. A font you chose
-yourself, in GNOME Tweaks for example, is left alone. Pass `--skip-apps` to skip the apps, the browsers and the font.
+font. As in Omarchy, the Nerd Font also becomes GNOME's monospace font, at the
+size it had, and the top bar's font, while apps keep GNOME's interface and
+document fonts. A monospace font you chose yourself, in GNOME Tweaks for
+example, is left alone. Pass `--skip-apps` to skip the apps, the browsers and the font.
 
 To update after pulling or changing the code, run `./install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
@@ -188,8 +198,8 @@ To uninstall:
 This turns Ondara off, which puts back the GNOME shortcuts and workspace
 settings it changed, and deletes the extension and its settings. It takes
 Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
-Vim, Neovim and VS Code, resets the system fonts that still hold the Nerd
-Font, and deletes Ondara's wallpapers, imported themes and
+Vim, Neovim and VS Code, resets the monospace font if it still holds the Nerd
+Font, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
 Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
 
 It then offers to remove the software `install.sh` installed. The installer
@@ -202,7 +212,9 @@ is removed. Pass `--yes` to remove without being asked, `--keep-apps` to keep
 the software, or `--dry-run` to see what would happen without changing anything.
 
 Some settings stay as they are, because Ondara keeps no record of what they
-were before: GNOME's light or dark style, accent color and dock settings,
+were before: GNOME's light or dark style, accent color and dock settings
+(except the dock showing at a touch of the edge in a virtual machine, which is
+reset),
 Ghostty's opacity, blur and font size, btop's transparent background, htop's
 color scheme and VS Code's chosen theme.
 

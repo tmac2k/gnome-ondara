@@ -51,8 +51,8 @@ def set_line(path, key, value, separator=" = "):
           else text + ("" if not text or text.endswith("\n") else "\n") + line + "\n")
 
 
-def output(args):
-    return subprocess.check_output(args, text=True, timeout=15).strip()
+def output(args, env=None):
+    return subprocess.check_output(args, text=True, timeout=15, env=env).strip()
 
 
 def reload_signal(app, minimum):
@@ -197,16 +197,16 @@ def gnome_terminal_defaults():
 
 
 SYSTEM_FONT = "JetBrainsMono Nerd Font"
-SYSTEM_FONT_KEYS = (("org.gnome.desktop.interface", "font-name"),
-                    ("org.gnome.desktop.interface", "document-font-name"),
-                    ("org.gnome.desktop.interface", "monospace-font-name"),
-                    ("org.gnome.desktop.wm.preferences", "titlebar-font"))
+# Like Omarchy, the Nerd Font is the monospace font only; the interface and documents keep
+# GNOME's sans font. (The top bar gets the Nerd Font from stylesheet.css, like Omarchy's bar.)
+SYSTEM_FONT_KEYS = (("org.gnome.desktop.interface", "monospace-font-name"),)
 
 
 def system_font_defaults():
-    # Make the Nerd Font GNOME's interface, document, monospace and legacy titlebar font,
-    # each at the size it already has. Leave a key alone once the user changes it: set it
-    # only while it is unset or still holds the value Ondara wrote last time.
+    # Make the Nerd Font GNOME's monospace font at the size it already has. Leave the key
+    # alone once the user changes it: set it only while it is unset, holds the schema's
+    # default (something may have stored the default explicitly, e.g. 'Monospace 11'), or
+    # still holds the value Ondara wrote last time.
     if not output(["fc-list", SYSTEM_FONT, "family"]):
         return
     record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/system-font.json"
@@ -218,7 +218,11 @@ def system_font_defaults():
         path = "/" + schema.replace(".", "/") + "/" + key
         current = output(["dconf", "read", path])
         if current and current != written.get(path):
-            continue
+            # The memory backend ignores the user's dconf database, so this is the default.
+            pristine = output(["gsettings", "get", schema, key],
+                              env={**os.environ, "GSETTINGS_BACKEND": "memory"})
+            if current != pristine:
+                continue
         # The size and weight of the font in use: 'Cantarell Bold 11' becomes '<Nerd Font> Bold 11'.
         default = ast.literal_eval(output(["gsettings", "get", schema, key]))
         size = re.search(r"\d+(\.\d+)?$", default)
@@ -226,7 +230,133 @@ def system_font_defaults():
         value = repr(f"{SYSTEM_FONT}{bold} {size[0] if size else '11'}")
         subprocess.run(["dconf", "write", path, value], check=True)
         written[path] = value
+    # Older versions also set the interface, document and titlebar fonts. Reset each one
+    # that still holds what Ondara wrote; one the user has changed since is theirs.
+    managed = {"/" + schema.replace(".", "/") + "/" + key for schema, key in SYSTEM_FONT_KEYS}
+    for path in [path for path in written if path not in managed]:
+        if output(["dconf", "read", path]) == written.pop(path):
+            subprocess.run(["dconf", "reset", path], check=True)
     write(record, json.dumps(written, indent=2) + "\n")
+
+
+GHOSTTY_DESKTOP_IDS = ("com.mitchellh.ghostty.desktop", "ghostty_ghostty.desktop")  # package, snap
+TERMINAL_SETTING = "/org/gnome/desktop/default-applications/terminal/"
+
+
+def desktop_id(names):
+    roots = [DATA, *map(Path, (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")),
+             Path("/var/lib/snapd/desktop")]
+    for name in names:
+        if any((root / "applications" / name).is_file() for root in roots):
+            return name
+    return None
+
+
+def default_terminal():
+    # Make Ghostty the default terminal: first in xdg-terminals.list, which xdg-terminal-exec
+    # and GLib read, and GNOME's default-applications terminal setting. Each is changed once,
+    # with what it held before recorded for uninstall.sh; after that the user's own choice stays.
+    record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/default-terminal.json"
+    try:
+        done = json.loads(read(record) or "{}")
+    except ValueError:
+        done = {}
+
+    def claim(target, previous, value, apply):
+        if previous == value or target in done:
+            return
+        apply()
+        done[target] = {"previous": previous, "written": value}
+
+    desktop = desktop_id(GHOSTTY_DESKTOP_IDS)
+    if desktop:
+        # A desktop's own list (gnome-xdg-terminals.list) outranks the plain one.
+        desktops = [d.lower() for d in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") if d]
+        lists = [CONFIG / "xdg-terminals.list"]
+        lists += [path for path in (CONFIG / f"{d}-xdg-terminals.list" for d in desktops) if path.is_file()]
+        for path in lists:
+            previous = path.read_text() if path.is_file() else None
+            lines = (previous or "").splitlines()
+            entries = [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
+            if entries[:1] == [desktop]:
+                continue
+            value = "\n".join([desktop, *(line for line in lines if line.strip() != desktop)]) + "\n"
+            claim(str(path), previous, value, lambda: write(path, value))
+
+    if shutil.which("gsettings") and shutil.which("dconf"):
+        schema = TERMINAL_SETTING.strip("/").replace("/", ".")
+        if subprocess.run(["gsettings", "list-keys", schema], capture_output=True).returncode == 0:
+            for key, value in (("exec", "'ghostty'"), ("exec-arg", "'-e'")):
+                claim(TERMINAL_SETTING + key, output(["dconf", "read", TERMINAL_SETTING + key]) or None, value,
+                      lambda: subprocess.run(["dconf", "write", TERMINAL_SETTING + key, value], check=True))
+    if done:
+        write(record, json.dumps(done, indent=2) + "\n")
+
+
+CHROMIUM_DESKTOP_IDS = ("chromium.desktop", "chromium-browser.desktop", "chromium_chromium.desktop")  # packages, snap
+BROWSER_TYPES = ("x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml")
+
+
+def mime_default(lines, mime):
+    # Where [Default Applications] starts in a mimeapps.list, and where it sets mime's app.
+    header, section = None, ""
+    for index, line in enumerate(lines):
+        line = line.strip()
+        if line.startswith("["):
+            section = line
+            if section == "[Default Applications]" and header is None:
+                header = index
+        elif section == "[Default Applications]" and "=" in line and line.split("=", 1)[0].strip() == mime:
+            return header, index
+    return header, None
+
+
+def default_browser():
+    # Make Chromium the default browser, in mimeapps.list as GNOME Settings does, and put it
+    # first in the dock. Each is changed once, with what it held before recorded for
+    # uninstall.sh; after that the user's own choice stays.
+    desktop = desktop_id(CHROMIUM_DESKTOP_IDS)
+    if not desktop:
+        return
+    record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/default-browser.json"
+    try:
+        done = json.loads(read(record) or "{}")
+    except ValueError:
+        done = {}
+
+    # A desktop's own list (gnome-mimeapps.list) outranks the plain one.
+    desktops = [d.lower() for d in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") if d]
+    lists = [CONFIG / "mimeapps.list"]
+    lists += [path for path in (CONFIG / f"{d}-mimeapps.list" for d in desktops) if path.is_file()]
+    for path in lists:
+        changed = done.setdefault("mime", {}).setdefault(str(path), {})
+        lines = read(path).splitlines()
+        before = list(lines)
+        for mime in BROWSER_TYPES:
+            header, at = mime_default(lines, mime)
+            previous = lines[at].split("=", 1)[1].strip() if at is not None else None
+            if mime in changed or (previous or "").split(";")[0].strip() == desktop:
+                continue
+            if at is not None:
+                lines[at] = f"{mime}={desktop}"
+            elif header is not None:
+                lines.insert(header + 1, f"{mime}={desktop}")
+            else:
+                lines += ["[Default Applications]", f"{mime}={desktop}"]
+            changed[mime] = {"previous": previous, "written": desktop}
+        if lines != before:
+            write(path, "\n".join(lines) + "\n")
+
+    if shutil.which("gsettings") and "dock" not in done:
+        shown = subprocess.run(["gsettings", "get", "org.gnome.shell", "favorite-apps"], capture_output=True, text=True)
+        try:
+            favorites = ast.literal_eval(re.sub(r"^@as ", "", shown.stdout.strip()))
+        except (ValueError, SyntaxError):
+            favorites = None
+        if shown.returncode == 0 and isinstance(favorites, list) and desktop not in favorites:
+            subprocess.run(["gsettings", "set", "org.gnome.shell", "favorite-apps", str([desktop, *favorites])], check=True)
+            done["dock"] = desktop
+    write(record, json.dumps(done, indent=2) + "\n")
 
 
 def gnome_terminal(theme):
@@ -348,6 +478,8 @@ def main():
     if sys.argv[1:] == ["--defaults"]:
         if shutil.which("ghostty"):
             ghostty_defaults()
+            default_terminal()
+        default_browser()
         if shutil.which("btop"):
             btop_transparent()
         if shutil.which("starship"):

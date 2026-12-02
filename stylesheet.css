@@ -1,5 +1,11 @@
 /* Ondara */
 
+/* The top bar in the Nerd Font, like Omarchy's bar; the rest of GNOME keeps
+   its interface font. Falls back to that font when the Nerd Font is missing. */
+#panel {
+  font-family: "JetBrainsMono Nerd Font", sans-serif;
+}
+
 /* Logo at the far left of the top bar; opens the Super menu. */
 .ondara-logo {
   -natural-hpadding: 6px;

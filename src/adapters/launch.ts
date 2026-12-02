@@ -4,7 +4,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
-const GHOSTTY = 'com.mitchellh.ghostty.desktop';
+/** Ghostty's desktop file: the distro package's, then the snap's. */
+const GHOSTTY = ['com.mitchellh.ghostty.desktop', 'ghostty_ghostty.desktop'];
 
 function context(): Gio.AppLaunchContext {
     // Shell's context puts the window on the current workspace and gives it focus.
@@ -13,7 +14,8 @@ function context(): Gio.AppLaunchContext {
 
 /** A new Ghostty window; a running single-instance Ghostty opens it in place. */
 export function openTerminal(): void {
-    const app = Shell.AppSystem.get_default().lookup_app(GHOSTTY);
+    const apps = Shell.AppSystem.get_default();
+    const app = GHOSTTY.map(id => apps.lookup_app(id)).find(found => found);
     if (!app) {
         GLib.spawn_command_line_async('ghostty');
         return;

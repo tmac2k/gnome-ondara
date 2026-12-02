@@ -33,6 +33,7 @@ done
 #   pkg <package manager> <package>    snap <name>    file <path>
 #   ext <uuid>        a conflicting extension this script disabled
 #   enabled <uuid>    an extension this script enabled
+#   alt <name> <auto or the path chosen before> <path>    an alternative this script pointed at <path>
 MANIFEST="${XDG_STATE_HOME:-$HOME/.local/state}/ondara/installed"
 
 record() {
@@ -410,9 +411,40 @@ fi
 # transparency, each unless its config sets its own, give GNOME
 # Terminal Ghostty's font and transparency, give btop a transparent background,
 # point Starship's prompt colors at the Ondara theme from ~/.bashrc, and make
-# the Nerd Font GNOME's system font unless you have chosen your own.
+# the Nerd Font GNOME's monospace font unless you have chosen your own. Also make
+# Ghostty the default terminal: first in ~/.config/xdg-terminals.list and
+# GNOME's default-terminal setting. And make Chromium the default browser, in
+# ~/.config/mimeapps.list, and put it first in the dock.
 python3 app-themes/apply.py --defaults ||
-    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors or the system font" >&2
+    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors, the monospace font, the default terminal or the default browser" >&2
+
+# ---- Default terminal and browser, system-wide ----
+# On Debian and Ubuntu the x-terminal-emulator command is the default terminal
+# and x-www-browser (gnome-www-browser for GNOME) the default browser. Ghostty's
+# and Chromium's packages register themselves as choices for them. Pick them,
+# once: the record keeps what was chosen before for uninstall.sh, and a later
+# change of yours (sudo update-alternatives --config x-terminal-emulator) stays.
+#   prefer_alternative <name> <pattern its path matches> <what it becomes>
+prefer_alternative() {
+    local name=$1 pattern=$2 label=$3 query path before mode
+    command -v update-alternatives >/dev/null || return 0
+    if grep -q $'^alt\t'"$name"$'\t' "$MANIFEST" 2>/dev/null; then return 0; fi
+    query=$(LC_ALL=C update-alternatives --query "$name" 2>/dev/null || true)
+    path=$(awk -v pattern="$pattern" '$1 == "Alternative:" && $2 ~ pattern {print $2; exit}' <<< "$query")
+    before=$(awk '$1 == "Value:" {print $2; exit}' <<< "$query")
+    if grep -q '^Status: auto' <<< "$query"; then mode=auto; else mode=$before; fi
+    if [ -n "$path" ] && [ "$before" != "$path" ]; then
+        if sudo update-alternatives --set "$name" "$path" >/dev/null; then
+            record alt "$name" "$mode" "$path"
+            echo "Made $label ($name)"
+        else
+            echo "Warning: could not make $path the system's $name" >&2
+        fi
+    fi
+}
+prefer_alternative x-terminal-emulator '/ghostty$' "Ghostty the default terminal"
+prefer_alternative x-www-browser '/chromium(-browser)?$' "Chromium the default browser"
+prefer_alternative gnome-www-browser '/chromium(-browser)?$' "Chromium the default browser"
 
 # ---- Theme wallpapers ----
 # Copy the bundled wallpapers into ~/.local/share/ondara/backgrounds/<theme>/.
@@ -525,16 +557,29 @@ fi
 # dock-fixed off is what Ubuntu's "Auto-hide the Dock" switch sets. The dock
 # then dodges windows (intellihide) and comes back when the pointer pushes
 # against the screen edge (autohide). ALL_WINDOWS: any window reaching the
-# dock hides it, not just the focused app's.
+# dock hides it, not just the focused app's. show-apps-at-top moves the
+# "Show Apps" grid button from the bottom of the dock to the top.
 dock_setup() {
     dock_gsettings set dock-position LEFT &&
         dock_gsettings set dock-fixed false &&
         dock_gsettings set intellihide true &&
         dock_gsettings set intellihide-mode ALL_WINDOWS &&
-        dock_gsettings set autohide true
+        dock_gsettings set autohide true &&
+        dock_gsettings set show-apps-at-top true
 }
 if dock_setup 2>/dev/null; then
     echo "Put the dock on the left, hiding when windows need the room"
+    # The hidden dock comes back when the pointer pushes against the screen
+    # edge, and that push is measured from relative motion. A virtual machine's
+    # pointer is an absolute tablet that stops at the edge without pushing, so
+    # there the dock would never come back: show it when the pointer touches
+    # the edge instead.
+    if command -v systemd-detect-virt >/dev/null && systemd-detect-virt --vm --quiet &&
+        [ "$(dock_gsettings get require-pressure-to-show 2>/dev/null)" = "true" ] &&
+        dock_gsettings set require-pressure-to-show false 2>/dev/null; then
+        record dock require-pressure-to-show
+        echo "Made the dock show when the pointer touches the edge, as a virtual machine's pointer cannot push against it"
+    fi
     if $DOCK_NEW; then
         echo "Log out and back in for the dock to appear."
     fi

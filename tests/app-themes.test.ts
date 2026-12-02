@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterAll, beforeAll, expect, it} from 'vitest';
@@ -100,7 +100,7 @@ it('gives Ghostty the Nerd Font at 12pt with blur, keeping what the config alrea
         'font-size = 14\nfont-family = "JetBrainsMono Nerd Font"\nbackground-blur = 20\nbackground-opacity = 0.75\n');
 });
 
-it('makes the Nerd Font the system font at each font\'s own size, keeping a font the user chose', () => {
+it('makes the Nerd Font the monospace font at its own size, keeping a font the user chose', () => {
     const home = mkdtempSync(join(root, 'system-font-'));
     const tools = join(home, 'bin');
     mkdirSync(tools);
@@ -115,6 +115,8 @@ verb, path = sys.argv[1:3]
 if verb == 'write':
     os.makedirs(os.path.dirname(stored(path)), exist_ok=True)
     open(stored(path), 'w').write(sys.argv[3])
+elif verb == 'reset':
+    os.path.exists(stored(path)) and os.remove(stored(path))
 elif os.path.exists(stored(path)):
     print(open(stored(path)).read())
 `, {mode: 0o700});
@@ -123,27 +125,124 @@ ${store}
 schema, key = sys.argv[2:4]
 path = stored(schema.replace('.', '/') + '/' + key)
 defaults = {'titlebar-font': "'Cantarell Bold 11'", 'monospace-font-name': "'Monospace 10'"}
-print(open(path).read() if os.path.exists(path) else defaults.get(key, "'Cantarell 11'"))
+stored_value = os.path.exists(path) and os.environ.get('GSETTINGS_BACKEND') != 'memory'
+print(open(path).read() if stored_value else defaults.get(key, "'Cantarell 11'"))
 `, {mode: 0o700});
     writeFileSync(join(tools, 'fc-list'), `#!${python}\nprint('JetBrainsMono Nerd Font')\n`, {mode: 0o700});
     const key = (name: string) => join(home, 'dconf', `org.gnome.desktop.${name}`);
     mkdirSync(join(home, 'dconf'));
-    writeFileSync(key('interface.document-font-name'), "'Inter 12'");
+    // A key that holds its default explicitly is not a font the user chose.
+    writeFileSync(key('interface.monospace-font-name'), "'Monospace 10'");
+    // Fonts an older version set: one still as Ondara wrote it, one the user changed since.
+    writeFileSync(key('interface.font-name'), "'JetBrainsMono Nerd Font 11'");
+    writeFileSync(key('wm.preferences.titlebar-font'), "'Inter Bold 11'");
+    mkdirSync(join(home, 'state/ondara'), {recursive: true});
+    writeFileSync(join(home, 'state/ondara/system-font.json'), JSON.stringify({
+        '/org/gnome/desktop/interface/font-name': "'JetBrainsMono Nerd Font 11'",
+        '/org/gnome/desktop/wm/preferences/titlebar-font': "'JetBrainsMono Nerd Font Bold 11'",
+    }));
     for (let i = 0; i < 2; i++) {
         execFileSync(python, [join(bundle, 'apply.py'), '--defaults'], {
             stdio: 'inherit',
             env: {HOME: home, PATH: tools, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')},
         });
     }
-    expect(readFileSync(key('interface.font-name'), 'utf8')).toBe("'JetBrainsMono Nerd Font 11'");
     expect(readFileSync(key('interface.monospace-font-name'), 'utf8')).toBe("'JetBrainsMono Nerd Font 10'");
-    expect(readFileSync(key('wm.preferences.titlebar-font'), 'utf8')).toBe("'JetBrainsMono Nerd Font Bold 11'");
-    expect(readFileSync(key('interface.document-font-name'), 'utf8')).toBe("'Inter 12'");
+    expect(existsSync(key('interface.font-name'))).toBe(false);
+    expect(existsSync(key('interface.document-font-name'))).toBe(false);
+    expect(readFileSync(key('wm.preferences.titlebar-font'), 'utf8')).toBe("'Inter Bold 11'");
     expect(Object.keys(JSON.parse(readFileSync(join(home, 'state/ondara/system-font.json'), 'utf8')))).toEqual([
-        '/org/gnome/desktop/interface/font-name',
         '/org/gnome/desktop/interface/monospace-font-name',
-        '/org/gnome/desktop/wm/preferences/titlebar-font',
     ]);
+});
+
+it('makes Ghostty the default terminal once, then keeps a terminal the user picks', () => {
+    const home = mkdtempSync(join(root, 'default-terminal-'));
+    const tools = join(home, 'bin');
+    mkdirSync(tools);
+    mkdirSync(join(home, 'data/applications'), {recursive: true});
+    mkdirSync(join(home, 'config'));
+    writeFileSync(join(home, 'data/applications/com.mitchellh.ghostty.desktop'), '[Desktop Entry]\n');
+    writeFileSync(join(tools, 'ghostty'), '#!/bin/sh\nexit 0\n', {mode: 0o700});
+    writeFileSync(join(tools, 'gsettings'), '#!/bin/sh\nexit 0\n', {mode: 0o700});
+    writeFileSync(join(tools, 'dconf'), `#!${python}
+import os, sys
+verb, path = sys.argv[1:3]
+stored = os.path.join(os.environ['HOME'], 'dconf', path.strip('/').replace('/', '.'))
+if verb == 'write':
+    os.makedirs(os.path.dirname(stored), exist_ok=True)
+    open(stored, 'w').write(sys.argv[3])
+elif os.path.exists(stored):
+    print(open(stored).read())
+`, {mode: 0o700});
+    const list = join(home, 'config/xdg-terminals.list');
+    const gnomeList = join(home, 'config/gnome-xdg-terminals.list');
+    const exec = join(home, 'dconf/org.gnome.desktop.default-applications.terminal.exec');
+    writeFileSync(gnomeList, 'org.gnome.Terminal.desktop\n');
+    const run = () => execFileSync(python, [join(bundle, 'apply.py'), '--defaults'], {
+        stdio: 'inherit',
+        env: {HOME: home, PATH: tools, XDG_CONFIG_HOME: join(home, 'config'), XDG_DATA_HOME: join(home, 'data'),
+            XDG_DATA_DIRS: join(home, 'none'), XDG_STATE_HOME: join(home, 'state'), XDG_CURRENT_DESKTOP: 'GNOME'},
+    });
+    run();
+    run();
+    expect(readFileSync(list, 'utf8')).toBe('com.mitchellh.ghostty.desktop\n');
+    expect(readFileSync(gnomeList, 'utf8')).toBe('com.mitchellh.ghostty.desktop\norg.gnome.Terminal.desktop\n');
+    expect(readFileSync(exec, 'utf8')).toBe("'ghostty'");
+    expect(readFileSync(exec + '-arg', 'utf8')).toBe("'-e'");
+    const record = JSON.parse(readFileSync(join(home, 'state/ondara/default-terminal.json'), 'utf8'));
+    expect(record[list].previous).toBeNull();
+    expect(record[gnomeList].previous).toBe('org.gnome.Terminal.desktop\n');
+    expect(record['/org/gnome/desktop/default-applications/terminal/exec']).toEqual({previous: null, written: "'ghostty'"});
+
+    writeFileSync(gnomeList, 'org.gnome.Terminal.desktop\n');
+    writeFileSync(exec, "'kgx'");
+    run();
+    expect(readFileSync(gnomeList, 'utf8')).toBe('org.gnome.Terminal.desktop\n');
+    expect(readFileSync(exec, 'utf8')).toBe("'kgx'");
+});
+
+it('makes Chromium the default browser and docks it once, then keeps what the user picks', () => {
+    const home = mkdtempSync(join(root, 'default-browser-'));
+    const tools = join(home, 'bin');
+    mkdirSync(tools);
+    mkdirSync(join(home, 'data/applications'), {recursive: true});
+    mkdirSync(join(home, 'config'));
+    writeFileSync(join(home, 'data/applications/chromium.desktop'), '[Desktop Entry]\n');
+    writeFileSync(join(tools, 'gsettings'), `#!${python}
+import os, sys
+stored = os.path.join(os.environ['HOME'], 'favorites')
+if sys.argv[1] == 'set':
+    open(stored, 'w').write(sys.argv[4])
+else:
+    print(open(stored).read() if os.path.exists(stored) else "['firefox.desktop', 'org.gnome.Nautilus.desktop']")
+`, {mode: 0o700});
+    const list = join(home, 'config/mimeapps.list');
+    const favorites = join(home, 'favorites');
+    writeFileSync(list, '[Added Associations]\ntext/html=firefox.desktop;\n\n[Default Applications]\n' +
+        'x-scheme-handler/http=firefox.desktop;\nimage/png=org.gnome.Loupe.desktop\n');
+    const run = () => execFileSync(python, [join(bundle, 'apply.py'), '--defaults'], {
+        stdio: 'inherit',
+        env: {HOME: home, PATH: tools, XDG_CONFIG_HOME: join(home, 'config'), XDG_DATA_HOME: join(home, 'data'),
+            XDG_DATA_DIRS: join(home, 'none'), XDG_STATE_HOME: join(home, 'state')},
+    });
+    run();
+    run();
+    expect(readFileSync(list, 'utf8')).toBe('[Added Associations]\ntext/html=firefox.desktop;\n\n[Default Applications]\n' +
+        'application/xhtml+xml=chromium.desktop\ntext/html=chromium.desktop\nx-scheme-handler/https=chromium.desktop\n' +
+        'x-scheme-handler/http=chromium.desktop\nimage/png=org.gnome.Loupe.desktop\n');
+    expect(readFileSync(favorites, 'utf8')).toBe("['chromium.desktop', 'firefox.desktop', 'org.gnome.Nautilus.desktop']");
+    const record = JSON.parse(readFileSync(join(home, 'state/ondara/default-browser.json'), 'utf8'));
+    expect(record.dock).toBe('chromium.desktop');
+    expect(record.mime[list]['x-scheme-handler/http']).toEqual({previous: 'firefox.desktop;', written: 'chromium.desktop'});
+    expect(record.mime[list]['text/html']).toEqual({previous: null, written: 'chromium.desktop'});
+
+    const chosen = readFileSync(list, 'utf8').replaceAll('chromium.desktop', 'firefox.desktop');
+    writeFileSync(list, chosen);
+    writeFileSync(favorites, "['firefox.desktop']");
+    run();
+    expect(readFileSync(list, 'utf8')).toBe(chosen);
+    expect(readFileSync(favorites, 'utf8')).toBe("['firefox.desktop']");
 });
 
 it('renders and applies an imported Omarchy theme from the palette it is sent', () => {
