@@ -376,8 +376,8 @@ if ! $SKIP_APPS; then
 fi
 
 # ---- JetBrainsMono Nerd Font ----
-# Ghostty's font (12pt, set in its config below) and the icons in Starship's
-# prompt. Goes in ~/.local/share/fonts; skipped when it's already installed.
+# GNOME's system font, Ghostty's font (12pt, set in its config below) and the
+# icons in Starship's prompt. Goes in ~/.local/share/fonts; skipped when it's already installed.
 NERDFONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz
 NERDFONT_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
 NERDFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-jetbrainsmono-nerd"
@@ -409,9 +409,10 @@ fi
 # Give Ghostty the Nerd Font at 12pt, a 20px background blur and Ondara's
 # transparency, each unless its config sets its own, give GNOME
 # Terminal Ghostty's font and transparency, give btop a transparent background,
-# and point Starship's prompt colors at the Ondara theme from ~/.bashrc.
+# point Starship's prompt colors at the Ondara theme from ~/.bashrc, and make
+# the Nerd Font GNOME's system font unless you have chosen your own.
 python3 app-themes/apply.py --defaults ||
-    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency or Starship's colors" >&2
+    echo "Warning: could not set up Ghostty's, GNOME Terminal's or btop's transparency, Starship's colors or the system font" >&2
 
 # ---- Theme wallpapers ----
 # Copy the bundled wallpapers into ~/.local/share/ondara/backgrounds/<theme>/.

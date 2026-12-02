@@ -170,7 +170,9 @@ It also installs JetBrainsMono Nerd Font 3.5.1 into
 after checking the download's SHA-256. Ghostty gets the Nerd Font at 12pt, a
 20px background blur and 75% opacity. Each of these is set only when your
 Ghostty config doesn't already set it, and GNOME Terminal follows Ghostty's
-font. Pass `--skip-apps` to skip the apps, the browsers and the font.
+font. The Nerd Font also becomes GNOME's system font: the interface, document,
+monospace and legacy titlebar fonts, each at the size it had. A font you chose
+yourself, in GNOME Tweaks for example, is left alone. Pass `--skip-apps` to skip the apps, the browsers and the font.
 
 To update after pulling or changing the code, run `./install.sh` again.
 It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
@@ -186,7 +188,8 @@ To uninstall:
 This turns Ondara off, which puts back the GNOME shortcuts and workspace
 settings it changed, and deletes the extension and its settings. It takes
 Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
-Vim, Neovim and VS Code, and deletes Ondara's wallpapers, imported themes and
+Vim, Neovim and VS Code, resets the system fonts that still hold the Nerd
+Font, and deletes Ondara's wallpapers, imported themes and
 Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
 
 It then offers to remove the software `install.sh` installed. The installer

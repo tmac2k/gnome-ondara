@@ -328,6 +328,18 @@ if profile and shutil.which("dconf"):
         step("Reset GNOME Terminal's " + ", ".join(keys),
              lambda: [call("dconf", "reset", path + key) for key in keys])
 
+# GNOME's interface, document, monospace and titlebar fonts, where they still
+# hold the Nerd Font Ondara set.
+if shutil.which("dconf"):
+    try:
+        written = json.loads(read(STATE / "system-font.json") or "{}")
+    except ValueError:
+        written = {}
+    paths = [path for path, wrote in written.items() if out("dconf", "read", path) == wrote]
+    if paths:
+        step("Reset GNOME's " + ", ".join(path.rsplit("/", 1)[1] for path in paths),
+             lambda: [call("dconf", "reset", path) for path in paths])
+
 # Vim and Neovim
 vim, nvim = HOME / ".vim", CONFIG / (os.environ.get("NVIM_APPNAME") or "nvim")
 for directory, colors in ((vim, "ondara.vim"), (nvim, "ondara.lua")):

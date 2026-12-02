@@ -100,6 +100,52 @@ it('gives Ghostty the Nerd Font at 12pt with blur, keeping what the config alrea
         'font-size = 14\nfont-family = "JetBrainsMono Nerd Font"\nbackground-blur = 20\nbackground-opacity = 0.75\n');
 });
 
+it('makes the Nerd Font the system font at each font\'s own size, keeping a font the user chose', () => {
+    const home = mkdtempSync(join(root, 'system-font-'));
+    const tools = join(home, 'bin');
+    mkdirSync(tools);
+    // dconf keeps each key in a file; gsettings falls back to the schema's default.
+    const store = `import os, sys
+def stored(path):
+    return os.path.join(os.environ['HOME'], 'dconf', path.strip('/').replace('/', '.'))
+`;
+    writeFileSync(join(tools, 'dconf'), `#!${python}
+${store}
+verb, path = sys.argv[1:3]
+if verb == 'write':
+    os.makedirs(os.path.dirname(stored(path)), exist_ok=True)
+    open(stored(path), 'w').write(sys.argv[3])
+elif os.path.exists(stored(path)):
+    print(open(stored(path)).read())
+`, {mode: 0o700});
+    writeFileSync(join(tools, 'gsettings'), `#!${python}
+${store}
+schema, key = sys.argv[2:4]
+path = stored(schema.replace('.', '/') + '/' + key)
+defaults = {'titlebar-font': "'Cantarell Bold 11'", 'monospace-font-name': "'Monospace 10'"}
+print(open(path).read() if os.path.exists(path) else defaults.get(key, "'Cantarell 11'"))
+`, {mode: 0o700});
+    writeFileSync(join(tools, 'fc-list'), `#!${python}\nprint('JetBrainsMono Nerd Font')\n`, {mode: 0o700});
+    const key = (name: string) => join(home, 'dconf', `org.gnome.desktop.${name}`);
+    mkdirSync(join(home, 'dconf'));
+    writeFileSync(key('interface.document-font-name'), "'Inter 12'");
+    for (let i = 0; i < 2; i++) {
+        execFileSync(python, [join(bundle, 'apply.py'), '--defaults'], {
+            stdio: 'inherit',
+            env: {HOME: home, PATH: tools, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')},
+        });
+    }
+    expect(readFileSync(key('interface.font-name'), 'utf8')).toBe("'JetBrainsMono Nerd Font 11'");
+    expect(readFileSync(key('interface.monospace-font-name'), 'utf8')).toBe("'JetBrainsMono Nerd Font 10'");
+    expect(readFileSync(key('wm.preferences.titlebar-font'), 'utf8')).toBe("'JetBrainsMono Nerd Font Bold 11'");
+    expect(readFileSync(key('interface.document-font-name'), 'utf8')).toBe("'Inter 12'");
+    expect(Object.keys(JSON.parse(readFileSync(join(home, 'state/ondara/system-font.json'), 'utf8')))).toEqual([
+        '/org/gnome/desktop/interface/font-name',
+        '/org/gnome/desktop/interface/monospace-font-name',
+        '/org/gnome/desktop/wm/preferences/titlebar-font',
+    ]);
+});
+
 it('renders and applies an imported Omarchy theme from the palette it is sent', () => {
     setImportedThemes([{id: 'omarchy-test-night', name: 'Omarchy Test Night',
         values: {mode: 'dark', background: '#101010', foreground: '#e0e0e0', accent: '#ff8800'}}]);

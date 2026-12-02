@@ -196,6 +196,39 @@ def gnome_terminal_defaults():
     write(record, json.dumps(written, indent=2) + "\n")
 
 
+SYSTEM_FONT = "JetBrainsMono Nerd Font"
+SYSTEM_FONT_KEYS = (("org.gnome.desktop.interface", "font-name"),
+                    ("org.gnome.desktop.interface", "document-font-name"),
+                    ("org.gnome.desktop.interface", "monospace-font-name"),
+                    ("org.gnome.desktop.wm.preferences", "titlebar-font"))
+
+
+def system_font_defaults():
+    # Make the Nerd Font GNOME's interface, document, monospace and legacy titlebar font,
+    # each at the size it already has. Leave a key alone once the user changes it: set it
+    # only while it is unset or still holds the value Ondara wrote last time.
+    if not output(["fc-list", SYSTEM_FONT, "family"]):
+        return
+    record = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara/system-font.json"
+    try:
+        written = json.loads(read(record) or "{}")
+    except ValueError:
+        written = {}
+    for schema, key in SYSTEM_FONT_KEYS:
+        path = "/" + schema.replace(".", "/") + "/" + key
+        current = output(["dconf", "read", path])
+        if current and current != written.get(path):
+            continue
+        # The size and weight of the font in use: 'Cantarell Bold 11' becomes '<Nerd Font> Bold 11'.
+        default = ast.literal_eval(output(["gsettings", "get", schema, key]))
+        size = re.search(r"\d+(\.\d+)?$", default)
+        bold = " Bold" if re.search(r"\bBold\b", default) else ""
+        value = repr(f"{SYSTEM_FONT}{bold} {size[0] if size else '11'}")
+        subprocess.run(["dconf", "write", path, value], check=True)
+        written[path] = value
+    write(record, json.dumps(written, indent=2) + "\n")
+
+
 def gnome_terminal(theme):
     gnome_terminal_defaults()
     profile = "org.gnome.Terminal.Legacy.Profile:" + gnome_terminal_profile()
@@ -321,6 +354,8 @@ def main():
             starship_hook()
         if shutil.which("gnome-terminal"):
             gnome_terminal_defaults()
+        if all(shutil.which(tool) for tool in ("gsettings", "dconf", "fc-list")):
+            system_font_defaults()
         return
     palette = json.load(sys.stdin) if sys.argv[1:] == ["--palette"] else None
     if palette is None:
