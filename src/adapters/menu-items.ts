@@ -10,6 +10,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
+import {githubRepoUrl, repoLabel} from '../core/github.js';
 import {formatAccels} from '../core/menu/keys.js';
 import {Categories, ROOT, type MenuItem} from '../core/menu/model.js';
 import {allPalettes} from '../core/menu/palette.js';
@@ -166,8 +167,11 @@ function importItems(ctx: MenuContext): MenuItem[] {
             () => t.importThemes('community', ['--all'], 'every community Omarchy theme'),
             {confirm: `Download all ${community.length} community Omarchy themes?`}));
     }
+    items.push(row('import:url', 'Install from GitHub URL…',
+        "Paste a theme repository's URL into the search, or copy it and press Enter", 2, 'insert-link-symbolic',
+        () => installFromClipboard(t), {keywords: ['omarchy', 'import', 'install', 'github', 'url', 'link', 'repository', 'custom']}));
     items.push(row('import:refresh', catalog ? 'Refresh Theme List' : 'Download Theme List',
-        catalog ? 'Check Omarchy for new themes' : 'Fetch the list of Omarchy themes', 2, 'view-refresh-symbolic',
+        catalog ? 'Check Omarchy for new themes' : 'Fetch the list of Omarchy themes', 3, 'view-refresh-symbolic',
         () => t.refreshCatalog(), {keepOpen: true}));
     const entry = (e: {id: string; name: string}, parent: string, kind: OmarchyKind, key: string, i: number): MenuItem => ({
         id: `import:${e.id}`,
@@ -184,6 +188,34 @@ function importItems(ctx: MenuContext): MenuItem[] {
     official.forEach((e, i) => e.slug && items.push(entry(e, Categories.importOfficial, 'official', e.slug, i)));
     community.forEach((e, i) => e.url && items.push(entry(e, Categories.importCommunity, 'community', e.url, i)));
     return items;
+}
+
+/** Install the theme whose GitHub URL is on the clipboard. */
+function installFromClipboard(t: ThemeService): void {
+    St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => {
+        if (!t.importFromUrl(text ?? ''))
+            Main.notify('Ondara', "Copy an Omarchy theme's GitHub URL first, or paste it into the Super menu's search.");
+    });
+}
+
+/**
+ * Rows made from what's typed in the Super menu: a GitHub repository URL
+ * offers to install that repository as an Omarchy theme.
+ */
+export function queryMenuItems(ctx: MenuContext, text: string): MenuItem[] {
+    const url = githubRepoUrl(text);
+    if (!url)
+        return [];
+    return [{
+        id: 'import:typed-url',
+        title: `Install Theme from ${repoLabel(url)}`,
+        subtitle: 'Download this Omarchy theme from GitHub (or update it)',
+        kind: 'action',
+        parent: Categories.importThemes,
+        icon: 'folder-download-symbolic',
+        searchable: false,
+        run: () => ctx.theme.importFromUrl(url),
+    }];
 }
 
 /** Appearance › Uninstall Themes: imported themes, one at a time or all together. */

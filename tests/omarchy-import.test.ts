@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -48,4 +48,12 @@ print(json.dumps(None))`);
     expect(existsSync(join(root, 'data/ondara/backgrounds/omarchy-a'))).toBe(false);
     expect(py('print(json.dumps(o.uninstall(["--all"])))')).toEqual({removed: ['omarchy-b']});
     expect(() => py('o.store_theme("../x", "X", "", {}, [])')).toThrow();
+});
+
+it('reports progress on stderr in the form the extension reads', () => {
+    const r = spawnSync('python3', ['-I', '-c', 'import sys; sys.path.insert(0, "app-themes")\nimport omarchy as o\no.progress(1, 3, "Omarchy X", "Downloading…")'], {encoding: 'utf8'});
+    expect(r.stdout).toBe('');
+    const line = r.stderr.trim();
+    expect(line.startsWith('ondara-progress ')).toBe(true);
+    expect(JSON.parse(line.slice('ondara-progress '.length))).toEqual({index: 1, total: 3, name: 'Omarchy X', step: 'Downloading…'});
 });

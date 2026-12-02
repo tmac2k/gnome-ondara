@@ -7,7 +7,7 @@ import {Catalog} from './core/menu/model.js';
 import {sanitizeUsage, type UsageData} from './core/menu/usage.js';
 import {DOCK_DEFAULT_OPACITY, DockService} from './adapters/dock.js';
 import type {Action} from './adapters/keybindings.js';
-import {buildMenuItems, type MenuContext} from './adapters/menu-items.js';
+import {buildMenuItems, queryMenuItems, type MenuContext} from './adapters/menu-items.js';
 import type {SettingsAdapter} from './adapters/settings.js';
 import type {ThemeService} from './adapters/theme.js';
 import {SuperMenu} from './ui/menu.js';
@@ -53,7 +53,7 @@ export class MenuController {
             reload: () => this._menu?.invalidate(),
         };
         this._menu = new SuperMenu({
-            buildCatalog: () => new Catalog(buildMenuItems(ctx)),
+            buildCatalog: () => new Catalog(buildMenuItems(ctx), text => queryMenuItems(ctx, text)),
             usage: this._usage,
             saveUsage: () => this._settings.setJson('menu-usage', this._usage),
             palette: () => this._theme.current,

@@ -15,8 +15,10 @@ themes bundled with Ondara.
 
 Official themes come from basecamp/omarchy (themes/) with their wallpapers
 from omacom/omarchy-themes-backgrounds; community themes are the GitHub
-repositories listed in the Omarchy manual's Extra Themes page. The last line
-on stdout of import and uninstall is a JSON summary for the extension.
+repositories listed in the Omarchy manual's Extra Themes page, or any other
+GitHub repository given by URL. The last line on stdout of import and
+uninstall is a JSON summary for the extension; while importing, stderr carries
+"ondara-progress {json}" lines it shows in its progress popup.
 """
 import fcntl
 import html
@@ -78,6 +80,12 @@ def fetch_optional(url, limit):
         if error.code == 404:
             return None
         raise
+
+
+def progress(index, total, name, step):
+    """One line the extension's progress popup reads: theme `index` (0-based) of `total`."""
+    print("ondara-progress " + json.dumps({"index": index, "total": total, "name": name, "step": step}),
+          file=sys.stderr, flush=True)
 
 
 # ---------------------------------------------------------------- names
@@ -284,7 +292,7 @@ def official_backgrounds(slug):
     return images
 
 
-def import_official(entry):
+def import_official(entry, step=lambda _: None):
     slug = entry["slug"]
     base = f"themes/{slug}"
     colors = fetch_optional(raw_url(OFFICIAL_REPO, f"{base}/colors.toml"), MAX_TEXT)
@@ -297,6 +305,7 @@ def import_official(entry):
         values = parse_alacritty_toml(alacritty.decode("utf-8", "replace"))
     light = fetch_optional(raw_url(OFFICIAL_REPO, f"{base}/light.mode"), MAX_TEXT) is not None
     values = clean_values(values, light)
+    step("Downloading wallpapers…")
     try:
         images = official_backgrounds(slug)
     except (OSError, ValueError) as error:
@@ -305,7 +314,7 @@ def import_official(entry):
     store_theme(entry["id"], entry["name"], f"https://github.com/{OFFICIAL_REPO}/tree/master/{base}", values, images)
 
 
-def import_community(entry):
+def import_community(entry, step=lambda _: None):
     m = GITHUB_REPO.match(entry["url"])
     if not m:
         raise ValueError("not a GitHub repository URL")
@@ -340,6 +349,7 @@ def import_community(entry):
         else:
             values = parse_alacritty_toml((read("alacritty.toml") or b"").decode("utf-8", "replace"))
         values = clean_values(values, (prefix + "light.mode") in files)
+        step("Saving wallpapers…")
         images = []
         for rel in sorted(files):
             if rel.startswith(prefix + "backgrounds/") and rel.count("/") == prefix.count("/") + 1:
@@ -362,17 +372,25 @@ def run_imports(kind, wanted):
             match = next((e for e in entries if e[key].rstrip("/").lower() == value.lower()), None)
             if match is None and kind == "community" and GITHUB_REPO.match(value):
                 # A repository that isn't in the manual's list.
-                label = display_name(slugify(GITHUB_REPO.match(value)[2].removeprefix("omarchy-").removesuffix("-theme")))
-                match = {"url": value, "id": f"omarchy-community-{slugify(label)}", "name": "Omarchy " + label}
+                owner, repo = GITHUB_REPO.match(value).groups()
+                label = display_name(slugify(re.sub(r"(?i)^omarchy-|-theme$|-omarchy$", "", repo)))
+                theme_id = f"omarchy-community-{slugify(label)}"
+                if any(e["id"] == theme_id for e in entries):
+                    # Another theme from the list has this name: keep both.
+                    theme_id = f"omarchy-community-{slugify(owner)}-{slugify(label)}"
+                match = {"url": f"https://github.com/{owner}/{repo}", "id": theme_id, "name": "Omarchy " + label}
             if match is None:
                 print(f"{value}: not in the Omarchy theme list", file=sys.stderr)
                 continue
             chosen.append(match)
         entries = chosen
     imported, failed = [], []
-    for entry in entries:
+    for i, entry in enumerate(entries):
+        def step(text, i=i, entry=entry):
+            progress(i, len(entries), entry["name"], text)
+        step("Downloading…")
         try:
-            (import_official if kind == "official" else import_community)(entry)
+            (import_official if kind == "official" else import_community)(entry, step)
             imported.append(entry["id"])
             print(f"Imported {entry['name']}", file=sys.stderr)
         except (OSError, ValueError, KeyError, tarfile.TarError, EOFError) as error:

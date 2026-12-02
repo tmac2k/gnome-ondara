@@ -78,6 +78,24 @@ describe('catalog and model', () => {
     };
     const titles = (m: MenuModel) => m.rows.map(r => (r.type === 'item' ? r.item.title : r.type === 'action' ? r.action.title : r.label));
 
+    it('puts rows made from the query above the results, without remembering them', () => {
+        ran = [];
+        const typed: MenuItem = {id: 'typed', title: 'Typed Row', kind: 'action', parent: Categories.system, run: () => ran.push('typed')};
+        const m = new MenuModel(new Catalog(items(), text => (text.startsWith('http') ? [typed] : [])), emptyUsage(), () => 1000);
+        m.setQuery('lock');
+        expect(titles(m)).toEqual(['Lock Screen']);
+        m.setQuery('https://x');
+        expect(titles(m)[0]).toBe('Typed Row');
+        m.toggleActions();
+        expect(m.mode).toBe('list');
+        const effect = m.activate();
+        expect(effect.kind).toBe('run');
+        if (effect.kind === 'run')
+            effect.run();
+        expect(ran).toEqual(['typed']);
+        expect(JSON.stringify(m.usage)).not.toContain('typed');
+    });
+
     it('drops empty categories and sorts by order', () => {
         expect(titles(model())).toEqual(['Apps', 'System']);
     });

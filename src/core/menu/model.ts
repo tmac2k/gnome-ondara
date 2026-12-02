@@ -87,10 +87,17 @@ const NONE: Effect = {kind: 'none'};
 export class Catalog {
     readonly items: MenuItem[];
     readonly index: SearchIndex;
+    /**
+     * Rows made from what was typed, shown above the search results (a pasted
+     * GitHub URL offers to install that theme). They aren't in the catalog, so
+     * they can't ask for confirmation or have actions.
+     */
+    readonly queryItems: ((text: string) => MenuItem[]) | null;
     private _byId = new Map<string, number>();
     private _children = new Map<string, number[]>();
 
-    constructor(input: MenuItem[]) {
+    constructor(input: MenuItem[], queryItems: ((text: string) => MenuItem[]) | null = null) {
+        this.queryItems = queryItems;
         // Earlier items win when two share an id.
         const unique: MenuItem[] = [];
         const seen = new Set<string>();
@@ -344,7 +351,7 @@ export class MenuModel {
         }
         if (alternate && item.actions?.length)
             return this._maybeConfirmAction(item, item.actions[0], 'list');
-        if (item.confirm) {
+        if (item.confirm && this.catalog.item(item.id)) {
             this._mode = {kind: 'confirm', id: item.id, action: null, from: 'list'};
             this._rebuild();
             return NONE;
@@ -384,7 +391,7 @@ export class MenuModel {
             return;
         }
         const item = this.selectedItem;
-        if (this._mode.kind !== 'list' || !item || item.heading || item.kind === 'info')
+        if (this._mode.kind !== 'list' || !item || item.heading || item.kind === 'info' || !this.catalog.item(item.id))
             return;
         this._mode = {kind: 'actions', id: item.id};
         this._rebuild();
@@ -443,7 +450,9 @@ export class MenuModel {
     private _runItem(item: MenuItem): Effect {
         if (!item.run)
             return NONE;
-        this._record(item.id);
+        // Rows made from the query (queryItems) aren't remembered.
+        if (this.catalog.item(item.id))
+            this._record(item.id);
         return {kind: 'run', id: item.id, run: item.run, close: !item.keepOpen};
     }
 
@@ -531,6 +540,11 @@ export class MenuModel {
             if (this.rows.length === 0 && within !== ROOT && !scope) {
                 this.rows = this._search(text, ROOT);
                 this.globalFallback = this.rows.length > 0;
+            }
+            const typed = this.catalog.queryItems?.(text) ?? [];
+            if (typed.length > 0) {
+                this.globalFallback = false;
+                this.rows = [...typed.map(i => this._itemRow(i)), ...this.rows];
             }
         }
 

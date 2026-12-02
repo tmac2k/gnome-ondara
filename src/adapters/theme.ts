@@ -7,11 +7,13 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {githubRepoUrl, repoLabel} from '../core/github.js';
 import {DEFAULT_THEME, importedPalettes, isImported, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
 import {chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './backgrounds.js';
 import {loadImportedThemes, readCatalog} from './imported-themes.js';
 import {changeRemembered} from './originals.js';
 import type {SettingsAdapter} from './settings.js';
+import {ProgressPopup, type ProgressState} from '../ui/progress-popup.js';
 
 export type OmarchyKind = 'official' | 'community';
 
@@ -48,6 +50,86 @@ function runHelper(argv: string[], stdin: string | null = null): Promise<string>
     });
 }
 
+/** One "ondara-progress {json}" line from omarchy.py's stderr. */
+interface Progress {
+    index: number;
+    total: number;
+    name: string;
+    step: string;
+}
+
+const PROGRESS_PREFIX = 'ondara-progress ';
+
+/**
+ * Run a helper, passing on its progress lines as they arrive. Resolves with
+ * its stdout; rejects with the last other line on its stderr.
+ */
+function runHelperLive(argv: string[], onProgress: (p: Progress) => void): Promise<string> {
+    return new Promise((resolve, reject) => {
+        let proc: Gio.Subprocess;
+        try {
+            proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+        } catch (e) {
+            reject(e);
+            return;
+        }
+        const out: string[] = [];
+        let lastError = '';
+        // Both pipes read to the end, and the process gone.
+        let pending = 3;
+        const finish = () => {
+            if (--pending > 0)
+                return;
+            if (proc.get_successful())
+                resolve(out.join('\n'));
+            else
+                reject(new Error(lastError || `${argv[1]} failed`));
+        };
+        const readLines = (pipe: Gio.InputStream | null, onLine: (line: string) => void) => {
+            if (!pipe) {
+                finish();
+                return;
+            }
+            const stream = new Gio.DataInputStream({base_stream: pipe, close_base_stream: true});
+            const next = () => stream.read_line_async(GLib.PRIORITY_DEFAULT, null, (_s, result) => {
+                let line: string | null = null;
+                try {
+                    [line] = stream.read_line_finish_utf8(result);
+                } catch (e) {
+                    logError(e as Error, '[Ondara] reading a helper');
+                }
+                if (line === null) {
+                    finish();
+                    return;
+                }
+                onLine(line);
+                next();
+            });
+            next();
+        };
+        readLines(proc.get_stdout_pipe(), line => out.push(line));
+        readLines(proc.get_stderr_pipe(), line => {
+            if (line.startsWith(PROGRESS_PREFIX)) {
+                try {
+                    onProgress(JSON.parse(line.slice(PROGRESS_PREFIX.length)));
+                } catch {
+                    // A malformed line only loses a progress update.
+                }
+            } else if (line.trim()) {
+                lastError = line.trim();
+            }
+        });
+        proc.wait_async(null, (_p, result) => {
+            try {
+                proc.wait_finish(result);
+            } catch (e) {
+                logError(e as Error, '[Ondara] waiting for a helper');
+            }
+            finish();
+        });
+    });
+}
+
 /** The JSON summary on a helper's last stdout line. */
 function summary(stdout: string): {imported?: string[]; failed?: {name: string; error: string}[]; removed?: string[]} {
     try {
@@ -79,6 +161,9 @@ export class ThemeService {
     private _refreshingCatalog = false;
     private _catalogTried = false;
     private _themesChanged: (() => void)[] = [];
+    private _popup: ProgressPopup | null = null;
+    /** Imports waiting behind the one running, so the popup can say "then 2 more". */
+    private _waiting = 0;
 
     constructor(settings: SettingsAdapter) {
         this._settings = settings;
@@ -191,16 +276,21 @@ export class ThemeService {
             return;
         this._refreshingCatalog = true;
         this._queue(null, async () => {
+            if (!quiet)
+                this._progress({title: 'Fetching the Omarchy theme list', detail: 'Official and community themes', status: 'working'});
             try {
                 await runHelper(['python3', helperPath('omarchy.py'), 'catalog']);
                 const errors = readCatalog()?.errors ?? [];
-                if (errors.length > 0)
+                if (errors.length > 0) {
                     Main.notify('Ondara', `Couldn't refresh every Omarchy theme list: ${errors.join('; ')}`);
-                else if (!quiet)
-                    Main.notify('Ondara', 'Omarchy theme list updated');
+                    this._progress({title: "Couldn't refresh every theme list", detail: errors.join('; '), status: 'error'});
+                } else if (!quiet) {
+                    this._progress({title: 'Omarchy theme list updated', detail: 'Appearance › Import Omarchy Themes', status: 'done'});
+                }
             } catch (e) {
                 logError(e as Error, '[Ondara] Omarchy catalog');
                 Main.notify('Ondara', `Couldn't download the Omarchy theme list. ${(e as Error).message}`);
+                this._progress({title: "Couldn't download the theme list", detail: (e as Error).message, status: 'error'});
             } finally {
                 this._refreshingCatalog = false;
             }
@@ -209,23 +299,84 @@ export class ThemeService {
 
     /** Import official themes by folder name, or community themes by repository URL ('--all' for every one). */
     importThemes(kind: OmarchyKind, which: string[], label: string): void {
+        this._waiting++;
+        if (this._busy)
+            this._progressWaiting();
         this._queue(`Importing ${label}…`, async () => {
-            Main.notify('Ondara', `Importing ${label}…`);
+            this._waiting--;
+            const more = () => (this._waiting > 0 ? ` · then ${this._waiting} more` : '');
+            this._progress({title: `Installing ${label}`, detail: `Starting…${more()}`, status: 'working'});
             try {
-                const out = summary(await runHelper(['python3', helperPath('omarchy.py'), 'import', kind, ...which]));
+                const stdout = await runHelperLive(['python3', helperPath('omarchy.py'), 'import', kind, ...which], p => {
+                    const many = p.total > 1;
+                    this._progress({
+                        title: many ? `Installing ${label}` : `Installing ${p.name}`,
+                        detail: (many ? `${p.index + 1} of ${p.total} · ${p.name} · ${p.step}` : p.step) + more(),
+                        fraction: many ? p.index / p.total : null,
+                        status: 'working',
+                    });
+                });
+                const out = summary(stdout);
                 const ok = out.imported?.length ?? 0;
                 const failed = out.failed ?? [];
-                let text = ok === 1 ? 'Imported 1 Omarchy theme.' : `Imported ${ok} Omarchy themes.`;
-                if (failed.length > 0)
+                if (failed.length > 0) {
+                    let text = ok === 1 ? 'Imported 1 Omarchy theme.' : `Imported ${ok} Omarchy themes.`;
                     text += ` ${failed.length} failed: ${failed.slice(0, 3).map(f => `${f.name} (${f.error})`).join(', ')}${failed.length > 3 ? ', …' : ''}`;
-                if (ok > 0)
-                    text += ' Find them under Appearance › Themes.';
-                Main.notify('Ondara', text);
+                    Main.notify('Ondara', text);
+                }
+                if (ok === 0) {
+                    this._progress({
+                        title: `Couldn't install ${label}`,
+                        detail: failed[0]?.error ?? 'Nothing to install',
+                        status: 'error',
+                    });
+                } else {
+                    this._progress({
+                        title: ok === 1 && failed.length === 0 ? `Installed ${label}` : `Installed ${ok} theme${ok === 1 ? '' : 's'}`,
+                        detail: failed.length > 0 ? `${failed.length} failed · see the notification` : 'Find it under Appearance › Themes',
+                        fraction: failed.length > 0 ? null : 1,
+                        status: failed.length > 0 ? 'error' : 'done',
+                    });
+                }
             } catch (e) {
                 logError(e as Error, '[Ondara] Omarchy import');
                 Main.notify('Ondara', `Couldn't import ${label}. ${(e as Error).message}`);
+                this._progress({title: `Couldn't install ${label}`, detail: (e as Error).message, status: 'error'});
             }
         });
+    }
+
+    /**
+     * Install an Omarchy theme from any GitHub repository: one with a
+     * colors.toml (or an older alacritty.toml), like those on the Omarchy
+     * manual's Extra Themes page. False when `text` isn't a GitHub repository URL.
+     */
+    importFromUrl(text: string): boolean {
+        const url = githubRepoUrl(text);
+        if (!url)
+            return false;
+        this.importThemes('community', [url], repoLabel(url));
+        return true;
+    }
+
+    /** Another import was asked for while one runs. */
+    private _progressWaiting(): void {
+        this._progress({
+            title: this._busy?.replace(/^Importing/, 'Installing').replace(/…$/, '') ?? 'Installing themes',
+            detail: `${this._waiting} more queued`,
+            status: 'working',
+        });
+    }
+
+    private _progress(state: ProgressState): void {
+        if (this._destroyed)
+            return;
+        try {
+            this._popup ??= new ProgressPopup(() => this.current);
+            this._popup.show(state);
+        } catch (e) {
+            logError(e as Error, '[Ondara] progress popup');
+        }
     }
 
     /** Remove imported themes and their wallpapers ('--all' for every imported theme). */
@@ -350,6 +501,8 @@ export class ThemeService {
 
     destroy(): void {
         this._destroyed = true;
+        this._popup?.destroy();
+        this._popup = null;
         this._themesChanged = [];
         this._pendingApps = null;
         this._interface = null;
