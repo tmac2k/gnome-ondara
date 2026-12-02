@@ -82,7 +82,9 @@ NERDFONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Je
 NERDFONT_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
 NERDFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-jetbrainsmono-nerd"
 
-font_present() { fc-list 2>/dev/null | grep -q 'JetBrainsMono Nerd Font'; }
+# fc-list matches the family itself: piping its output into grep -q would
+# fail under pipefail, as fc-list dies of SIGPIPE when grep stops reading early.
+font_present() { [[ -n "$(fc-list 'JetBrainsMono Nerd Font' family 2>/dev/null)" ]]; }
 
 install_font() {
     python3 - "$NERDFONT_URL" "$NERDFONT_SHA256" "$NERDFONT_DIR" <<'PY' || return 1
@@ -113,7 +115,7 @@ UBUNTUFONT_URL=https://github.com/canonical/Ubuntu-Sans-fonts/releases/download/
 UBUNTUFONT_SHA256=20aa7af47beaa6d64327782f7bf60df375edeedbdee2fe407e0bf9721890fb83
 UBUNTUFONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/ondara-ubuntu-sans"
 
-ubuntu_font_installed() { fc-list 2>/dev/null | grep -q 'Ubuntu Sans'; }
+ubuntu_font_installed() { [[ -n "$(fc-list 'Ubuntu Sans' family 2>/dev/null)" ]]; }
 
 # Installed, and GNOME's fonts set to it already.
 ubuntu_font_present() {
