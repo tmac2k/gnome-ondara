@@ -85,6 +85,8 @@ export class SuperMenu {
     private _renderAgain = false;
     private _message: {text: string; error: boolean} | null = null;
     private _sessionId = 0;
+    /** Where the pointer last was, to tell real motion from rows moving under it. */
+    private _pointer: [number, number] = [-1, -1];
 
     constructor(host: MenuHost) {
         this._host = host;
@@ -176,20 +178,28 @@ export class SuperMenu {
 
     private _build(): void {
         const stage = global.stage;
+        const [px, py] = global.get_pointer();
+        this._pointer = [px, py];
         this._backdrop = new St.Widget({
             name: 'ondara-menu-backdrop',
             reactive: true,
             x: 0, y: 0,
             width: stage.width, height: stage.height,
         });
-        this._backdrop.connect('button-press-event', (_a: Clutter.Actor, event: Clutter.Event) => {
-            if (event.get_source() === this._backdrop)
-                this.close();
+        // A press that reaches the backdrop landed outside the panel (the panel
+        // swallows its own, below): on the desktop, a window, or the top bar,
+        // logo included. All of those close the menu.
+        const dismiss = () => {
+            this.close();
             return Clutter.EVENT_STOP;
-        });
+        };
+        this._backdrop.connect('button-press-event', dismiss);
+        this._backdrop.connect('touch-begin-event', dismiss);
         Main.layoutManager.uiGroup.add_child(this._backdrop);
 
-        this._frame = vbox({name: 'ondara-menu', style_class: 'ondara-menu'});
+        this._frame = vbox({name: 'ondara-menu', style_class: 'ondara-menu', reactive: true});
+        this._frame.connect('button-press-event', () => Clutter.EVENT_STOP);
+        this._frame.connect('touch-begin-event', () => Clutter.EVENT_STOP);
         this._inner = vbox({style_class: 'ondara-menu-inner', x_expand: true});
         this._frame.add_child(this._inner);
         this._backdrop.add_child(this._frame);
@@ -528,9 +538,15 @@ export class SuperMenu {
             return box;
         }
 
-        box.connect('enter-event', () => {
-            // Rows being torn down mid-render still get crossing events; they are stale.
-            if (this._rendering)
+        // Follow the pointer only when it really moves. Every render rebuilds the
+        // rows, so a resting pointer "enters" the new row under it each time;
+        // selecting on enter would snatch the selection back from the keyboard.
+        box.connect('motion-event', (_a: Clutter.Actor, event: Clutter.Event) => {
+            const [x, y] = event.get_coords();
+            const moved = x !== this._pointer[0] || y !== this._pointer[1];
+            this._pointer = [x, y];
+            // Rows being torn down mid-render still get events; they are stale.
+            if (!moved || this._rendering)
                 return Clutter.EVENT_PROPAGATE;
             if (this._model && this._model.selection !== index) {
                 this._model.select(index);
