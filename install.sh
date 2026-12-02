@@ -35,6 +35,8 @@ done
 #   enabled <uuid>    an extension this script enabled
 #   alt <name> <auto or the path chosen before> <path>    an alternative this script pointed at <path>
 MANIFEST="${XDG_STATE_HOME:-$HOME/.local/state}/ondara/installed"
+# Settings this script and the extension change go, with what each held before,
+# in originals.json and originals-shell.json next to it.
 
 record() {
     local line
@@ -559,13 +561,23 @@ fi
 # against the screen edge (autohide). ALL_WINDOWS: any window reaching the
 # dock hides it, not just the focused app's. show-apps-at-top moves the
 # "Show Apps" grid button from the bottom of the dock to the top.
+# Each key's earlier value goes in ~/.local/state/ondara/originals.json, so
+# uninstall.sh can put it back.
+dock_set() {
+    local path=/org/gnome/shell/extensions/dash-to-dock/$1 before=""
+    if command -v dconf >/dev/null; then before=$(dconf read "$path" 2>/dev/null || true); fi
+    dock_gsettings set "$1" "$2" || return 1
+    if command -v dconf >/dev/null; then
+        python3 app-themes/apply.py --remember-dconf "$path" "$before" || true
+    fi
+}
 dock_setup() {
-    dock_gsettings set dock-position LEFT &&
-        dock_gsettings set dock-fixed false &&
-        dock_gsettings set intellihide true &&
-        dock_gsettings set intellihide-mode ALL_WINDOWS &&
-        dock_gsettings set autohide true &&
-        dock_gsettings set show-apps-at-top true
+    dock_set dock-position LEFT &&
+        dock_set dock-fixed false &&
+        dock_set intellihide true &&
+        dock_set intellihide-mode ALL_WINDOWS &&
+        dock_set autohide true &&
+        dock_set show-apps-at-top true
 }
 if dock_setup 2>/dev/null; then
     echo "Put the dock on the left, hiding when windows need the room"
@@ -576,8 +588,7 @@ if dock_setup 2>/dev/null; then
     # the edge instead.
     if command -v systemd-detect-virt >/dev/null && systemd-detect-virt --vm --quiet &&
         [ "$(dock_gsettings get require-pressure-to-show 2>/dev/null)" = "true" ] &&
-        dock_gsettings set require-pressure-to-show false 2>/dev/null; then
-        record dock require-pressure-to-show
+        dock_set require-pressure-to-show false 2>/dev/null; then
         echo "Made the dock show when the pointer touches the edge, as a virtual machine's pointer cannot push against it"
     fi
     if $DOCK_NEW; then

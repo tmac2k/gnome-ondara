@@ -7,6 +7,10 @@
 # ~/.local/state/ondara/installed. Only what is listed there is removed, so
 # software that was already on the computer stays, and so does a listed package
 # that something else has come to depend on.
+# On Debian and Ubuntu, apt's log also shows what versions of install.sh from
+# before that record installed. Settings Ondara changed go back to what they
+# were (recorded in originals.json and originals-shell.json there) unless you
+# have changed them since.
 #
 #   ./uninstall.sh              uninstall, asking before removing apps
 #   ./uninstall.sh --yes        remove the apps without asking
@@ -40,6 +44,9 @@ MANIFEST="$STATE_DIR/installed"
 if $DRY_RUN; then
     echo "Dry run: this is what uninstalling would do. Nothing is changed."
 fi
+
+no_originals=true
+if [ -f "$STATE_DIR/originals.json" ] || [ -f "$STATE_DIR/originals-shell.json" ]; then no_originals=false; fi
 
 # ---- The extension, app themes, wallpapers, font and data ----
 
@@ -176,6 +183,31 @@ for root in (EXT / "app-themes", repo / "build/app-themes", STATE / "imported-ap
             themes.append((read(folder / "label"), [colors.get(f"Color{i}", "").lower() for i in range(16)]))
 labels = {label for label, _ in themes}
 
+# What Ondara changed, with what each setting held before: apply.py and install.sh
+# write originals.json, the extension originals-shell.json.
+originals = {}
+for name in ("originals.json", "originals-shell.json"):
+    try:
+        loaded = json.loads(read(STATE / name) or "{}")
+    except ValueError:
+        continue
+    for part, entries in loaded.items():
+        if isinstance(entries, dict):
+            originals.setdefault(part, {}).update(entries)
+remembered_dconf = originals.get("dconf", {})
+remembered_lines = originals.get("lines", {})
+
+# apply.py knows how to edit VS Code's settings.json without disturbing the rest.
+apply = None
+for folder in (repo / "app-themes", EXT / "app-themes"):
+    if (folder / "apply.py").is_file():
+        sys.path.insert(0, str(folder))
+        try:
+            import apply
+        except Exception:
+            apply = None
+        break
+
 # ---------------------------------------------------------------- extension
 
 section("Extension")
@@ -268,7 +300,7 @@ for kind, other in ((e[0], e[1]) for e in entries if len(e) == 2):
         step(f"Turn {other} off, which installing Ondara turned on",
              lambda other=other: set_enabled([u for u in enabled_extensions() if u != other]))
 
-# Dock settings install.sh turned off (dock), where they are still off.
+# Dock settings older versions of install.sh turned off (dock), where they are still off.
 DOCK = "/org/gnome/shell/extensions/dash-to-dock/"
 for key in (e[1] for e in entries if len(e) == 2 and e[0] == "dock"):
     if shutil.which("dconf") and out("dconf", "read", DOCK + key) == "false":
@@ -279,12 +311,70 @@ for key in (e[1] for e in entries if len(e) == 2 and e[0] == "dock"):
 
 section("App themes")
 
-# btop
+# Lines Ondara set in config files (btop, Ghostty, htop), back to what they were:
+# the line before, or none. A line the user has changed since stays.
+for file, keys in remembered_lines.items():
+    conf = Path(file)
+    lines = read(conf).splitlines(keepends=True)
+    restored = []
+    for key, change in keys.items():
+        written, previous = change.get("written", ""), change.get("previous")
+        at = [i for i, line in enumerate(lines) if line.strip() == written.strip()]
+        if not at:
+            continue
+        restored.append(key)
+        for i in reversed(at[1:]):
+            del lines[i]
+        if previous is None:
+            del lines[at[0]]
+        else:
+            lines[at[0]] = previous + "\n"
+    if restored:
+        new = "".join(lines)
+        step(f"Put back {', '.join(restored)} in {short(conf)}", lambda conf=conf, new=new: write(conf, new))
+
+
+def remembered(file, key):
+    return key in remembered_lines.get(str(file), {})
+
+
+# GNOME settings Ondara changed (light or dark style, accent color, wallpaper, the
+# dock, GNOME Terminal's and Ptyxis's colors), back to what they were. A setting
+# the user has changed since stays.
+if shutil.which("dconf"):
+    for target, change in remembered_dconf.items():
+        written, previous = change.get("written"), change.get("previous")
+        if not written or out("dconf", "read", target) != written:
+            continue
+        if previous is None:
+            step(f"Reset {target}", lambda target=target: call("dconf", "reset", target))
+        else:
+            step(f"Set {target} back to {previous}",
+                 lambda target=target, previous=previous: call("dconf", "write", target, previous))
+elif remembered_dconf:
+    step("Warning: dconf isn't installed, so the GNOME settings Ondara changed can't be put back")
+
+# VS Code's color theme, where it is still the one Ondara chose.
+for file, change in (originals.get("vscode") or {}).items():
+    conf, written, previous = Path(file), change.get("written"), change.get("previous")
+    text = read(conf)
+    if not apply or not written:
+        continue
+    try:
+        if apply.code_theme(text.lstrip("\ufeff")) != written:
+            continue
+        new = apply.code_settings(text, previous) if previous else apply.code_settings_without_theme(text)
+    except ValueError:
+        continue
+    step(f"Set VS Code's color theme back to {previous}" if previous else "Take Ondara's color theme out of VS Code's settings",
+         lambda conf=conf, new=new: write(conf, new))
+
+# btop. Older versions didn't record the theme it had: set it back to Default.
 remove(CONFIG / "btop/themes/ondara.theme")
 conf = CONFIG / "btop/btop.conf"
 text = read(conf)
 new = re.sub(r'^([ \t]*color_theme[ \t]*=[ \t]*)"ondara"[ \t]*$', r'\1"Default"', text, flags=re.M)
-if new != text:
+if new != text and not remembered(conf, "color_theme"):
     step(f"Set btop's theme back to Default in {short(conf)}", lambda: write(conf, new))
 
 # Ghostty. Its font line goes only when Ondara's copy of the font is the only one.
@@ -295,7 +385,7 @@ font_is_ondaras = FONT.is_dir() and all(str(FONT) + "/" in line for line in font
 for conf in (CONFIG / "ghostty/config.ghostty", CONFIG / "ghostty/config"):
     text = read(conf)
     new = re.sub(r'^[ \t]*config-file[ \t]*=[ \t]*"?themes/Ondara"?[ \t]*\n?', "", text, flags=re.M)
-    if font_is_ondaras:
+    if font_is_ondaras and not remembered(conf, "font-family"):
         new = re.sub(r'^[ \t]*font-family[ \t]*=[ \t]*"JetBrainsMono Nerd Font"[ \t]*\n?', "", new, flags=re.M)
     if new != text:
         step(f"Take Ondara's theme{' and font' if font_is_ondaras else ''} out of {short(conf)}",
@@ -315,7 +405,8 @@ for label in sorted(labels):
 profile = value(out("gsettings", "get", "org.gnome.Ptyxis", "default-profile-uuid"))
 if profile:
     profile = f"org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{profile}/"
-    if value(out("gsettings", "get", profile, "palette")) in labels:
+    if value(out("gsettings", "get", profile, "palette")) in labels and not any(
+            t.endswith("/palette") and t.startswith("/org/gnome/Ptyxis/") for t in remembered_dconf):
         step("Reset Ptyxis's palette", lambda: call("gsettings", "reset", profile, "palette"))
 
 # GNOME Terminal: the keys that still hold what Ondara wrote, and its colors
@@ -329,7 +420,8 @@ if profile and shutil.which("dconf"):
         written = {}
     keys = [key for key, wrote in written.items() if out("dconf", "read", path + key) == wrote]
     palette = value(out("dconf", "read", path + "palette"))
-    if isinstance(palette, list) and [str(c).lower() for c in palette] in [colors for _, colors in themes]:
+    if (isinstance(palette, list) and [str(c).lower() for c in palette] in [colors for _, colors in themes]
+            and path + "palette" not in remembered_dconf):
         keys += ["palette", "foreground-color", "background-color", "use-theme-colors"]
     if keys:
         step("Reset GNOME Terminal's " + ", ".join(keys),
@@ -461,7 +553,8 @@ BACKGROUND = "org.gnome.desktop.background"
 for key in ("picture-uri", "picture-uri-dark"):
     uri = value(out("gsettings", "get", BACKGROUND, key)) or ""
     image = Path(unquote(urlparse(uri).path)) if uri.startswith("file://") else None
-    if image and SHARE in image.parents and image not in kept:
+    if image and SHARE in image.parents and image not in kept and not (
+            DRY and "/org/gnome/desktop/background/" + key in remembered_dconf):
         step("Reset the desktop wallpaper, which is one of Ondara's",
              lambda: [call("gsettings", "reset", BACKGROUND, k) for k in
                       ("picture-uri", "picture-uri-dark", "picture-options", "primary-color", "color-shading-type")])
@@ -519,7 +612,7 @@ still_installed() {
     esac
 }
 
-pm="" pkgs=() snaps=() files=() needed=()
+pm="" pkgs=() snaps=() files=() needed=() from_history=()
 if [ -f "$MANIFEST" ]; then
     while IFS= read -r line; do
         still_installed "$line" || continue
@@ -530,6 +623,49 @@ if [ -f "$MANIFEST" ]; then
             file) files+=("$a") ;;
         esac
     done < "$MANIFEST"
+fi
+
+# Versions of install.sh before the record existed installed software too. On
+# Debian and Ubuntu apt's log shows it: a transaction you started with exactly
+# the command install.sh runs (apt-get install -y followed only by the
+# packages, or the downloaded Chrome or Ghostty .deb, it installs). Print the
+# packages such a transaction installed, one per line.
+history_pkgs() {
+    command -v apt-get >/dev/null || return 0
+    zcat -f /var/log/apt/history.log* 2>/dev/null | awk -v user="$(id -un)" '
+        BEGIN {
+            split("nodejs npm htop btop vim neovim starship ghostty chromium google-chrome-stable gnome-shell-extension-dashtodock", k, " ")
+            for (i in k) known[k[i]] = 1
+        }
+        function ours(c,   n, a, i) {
+            n = split(c, a, " ")
+            if (n < 4 || a[1] != "apt-get" || a[2] != "install" || a[3] != "-y") return 0
+            for (i = 4; i <= n; i++)
+                if (!(a[i] in known) && a[i] !~ /^\/tmp\/tmp\.[^\/]+\/google-chrome\.deb$/ && a[i] !~ /^\.\/ghostty_[^\/]+\.deb$/) return 0
+            return 1
+        }
+        /^Start-Date:/ { cmd = ""; by = ""; installed = "" }
+        /^Commandline: / { cmd = substr($0, 14) }
+        /^Requested-By: / { by = $2 }
+        /^Install: / { installed = substr($0, 10) }
+        /^End-Date:/ {
+            if (by != user || !ours(cmd)) next
+            n = split(installed, items, /\), /)
+            for (i = 1; i <= n; i++) {
+                if (items[i] ~ /automatic\)?$/) continue
+                name = items[i]; sub(/[: ].*/, "", name)
+                if (name in known) print name
+            }
+        }' | sort -u
+}
+
+if [ -z "$pm" ] || [ "$pm" = apt-get ]; then
+    while IFS= read -r p; do
+        [ -n "$p" ] && pkg_installed apt-get "$p" || continue
+        listed=false
+        for q in "${pkgs[@]}"; do if [ "$q" = "$p" ]; then listed=true; fi; done
+        if ! $listed; then pm=apt-get; pkgs+=("$p"); from_history+=("$p"); fi
+    done < <(history_pkgs)
 fi
 
 # Move a package from pkgs to needed. Fails when it wasn't in pkgs.
@@ -548,16 +684,20 @@ drop() {
 # Keep every package that something outside the list depends on: removing it
 # would take that other software with it, or break it.
 keep_needed() {
-    local p all sim extra out culprits changed cap
+    local p all sim extra out culprits changed cap auto
     case "$pm" in
         apt-get)
+            # Packages apt installed only as dependencies may go along: nothing
+            # you installed yourself needs them, or apt would remove that too.
             all=("${pkgs[@]}")
+            auto=$(apt-mark showauto 2>/dev/null || true)
             for p in "${all[@]}"; do
                 if ! sim=$(LC_ALL=C apt-get -s remove "$p" 2>/dev/null); then
                     drop "$p" || true
                     continue
                 fi
-                extra=$(awk '$1 == "Remv" {print $2}' <<< "$sim" | grep -vxFf <(printf '%s\n' "${all[@]}") || true)
+                extra=$(awk '$1 == "Remv" {print $2}' <<< "$sim" |
+                    grep -vxFf <(printf '%s\n' "${all[@]}" $auto) || true)
                 if [ -n "$extra" ]; then drop "$p" || true; fi
             done ;;
         dnf|zypper|pacman)
@@ -617,7 +757,7 @@ if [ ${#needed[@]} -gt 0 ]; then
 fi
 total=$((${#pkgs[@]} + ${#snaps[@]} + ${#files[@]}))
 removed_apps=false
-if [ ! -f "$MANIFEST" ]; then
+if [ ! -f "$MANIFEST" ] && [ ${#from_history[@]} -eq 0 ]; then
     echo "  There is no record of software installed by install.sh, so none is removed."
     echo "  (Either it installed nothing, or Ondara was installed before it kept a record."
     echo "  Then it may have installed Ghostty, Chrome, Chromium, Dash to Dock, htop, btop,"
@@ -629,6 +769,9 @@ else
     if [ ${#pkgs[@]} -gt 0 ]; then echo "    packages: ${pkgs[*]}"; fi
     if [ ${#snaps[@]} -gt 0 ]; then echo "    snaps:    ${snaps[*]}"; fi
     if [ ${#files[@]} -gt 0 ]; then echo "    files:    ${files[*]}"; fi
+    if [ ${#from_history[@]} -gt 0 ]; then
+        echo "  (${from_history[*]}: installed by an install.sh from before it kept a record, as apt's log shows.)"
+    fi
     if $DRY_RUN; then
         if $KEEP_APPS; then echo "  They would stay (--keep-apps)."; else echo "  They would be removed."; fi
     elif $KEEP_APPS; then
@@ -672,9 +815,12 @@ if $removed_apps; then
         dnf) echo "Packages that came along as dependencies are still installed; 'sudo dnf autoremove' removes the unused ones." ;;
     esac
 fi
-echo "Left as they are, because Ondara kept no record of what they were before: GNOME's"
-echo "light or dark style, accent color and dock settings; Ghostty's opacity, blur and"
-echo "font size; btop's transparent background; htop's color scheme; VS Code's chosen theme."
+if $no_originals; then
+    echo "Settings Ondara changed before it recorded what they were (versions before"
+    echo "this one) stay as they are: GNOME's light or dark style, accent color and dock;"
+    echo "Ghostty's opacity, blur and font size; btop's transparent background; htop's"
+    echo "color scheme; VS Code's chosen theme."
+fi
 if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
     echo "Restart GNOME Shell to unload Ondara's code: press Alt+F2, type r, press Enter."
 else

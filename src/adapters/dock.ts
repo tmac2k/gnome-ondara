@@ -13,6 +13,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {changeRemembered} from './originals.js';
+
 const SCHEMA = 'org.gnome.shell.extensions.dash-to-dock';
 /** The docks that use this schema. */
 export const DOCK_EXTENSION_UUIDS = ['ubuntu-dock@ubuntu.com', 'dash-to-dock@micxgx.gmail.com'];
@@ -79,12 +81,14 @@ export class DockService {
         const s = this._dock();
         if (!s)
             return;
-        if (typeof value === 'number') {
-            s.set_double('background-opacity', Math.min(1, Math.max(0, value)));
-            s.set_string('transparency-mode', 'FIXED');
-        } else {
-            s.set_string('transparency-mode', value === 'dynamic' ? 'DYNAMIC' : 'DEFAULT');
-        }
+        changeRemembered(s, ['transparency-mode', 'background-opacity'], () => {
+            if (typeof value === 'number') {
+                s.set_double('background-opacity', Math.min(1, Math.max(0, value)));
+                s.set_string('transparency-mode', 'FIXED');
+            } else {
+                s.set_string('transparency-mode', value === 'dynamic' ? 'DYNAMIC' : 'DEFAULT');
+            }
+        });
     }
 
     /**

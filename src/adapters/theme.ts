@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {DEFAULT_THEME, importedPalettes, isImported, nearestGnomeAccent, paletteById, type Palette} from '../core/menu/palette.js';
 import {chosenBackground, listBackgrounds, openBackgroundsFolder, setChosenBackground} from './backgrounds.js';
 import {loadImportedThemes, readCatalog} from './imported-themes.js';
+import {changeRemembered} from './originals.js';
 import type {SettingsAdapter} from './settings.js';
 
 export type OmarchyKind = 'official' | 'community';
@@ -55,6 +56,9 @@ function summary(stdout: string): {imported?: string[]; failed?: {name: string; 
         return {};
     }
 }
+
+/** The desktop background keys a theme sets. */
+const BACKGROUND_KEYS = ['picture-uri', 'picture-uri-dark', 'picture-options', 'color-shading-type', 'primary-color'];
 
 function schema(id: string): Gio.Settings | null {
     const s = Gio.SettingsSchemaSource.get_default()?.lookup(id, true);
@@ -336,7 +340,7 @@ export class ThemeService {
         if (!s)
             return false;
         const dark = s.get_string('color-scheme') !== 'prefer-dark';
-        s.set_string('color-scheme', dark ? 'prefer-dark' : 'default');
+        changeRemembered(s, ['color-scheme'], () => s.set_string('color-scheme', dark ? 'prefer-dark' : 'default'));
         return dark;
     }
 
@@ -366,11 +370,11 @@ export class ThemeService {
         const s = this._iface();
         if (!s)
             return;
-        s.set_string('color-scheme', p.mode === 'dark' ? 'prefer-dark' : 'default');
+        changeRemembered(s, ['color-scheme'], () => s.set_string('color-scheme', p.mode === 'dark' ? 'prefer-dark' : 'default'));
         // GNOME 47+ only has named accents: take the closest one.
         if (s.settings_schema.has_key('accent-color')) {
             try {
-                s.set_string('accent-color', nearestGnomeAccent(p.colors.accent));
+                changeRemembered(s, ['accent-color'], () => s.set_string('accent-color', nearestGnomeAccent(p.colors.accent)));
             } catch (e) {
                 logError(e as Error, '[Ondara] accent color');
             }
@@ -387,11 +391,13 @@ export class ThemeService {
         const bg = this._bg();
         if (!bg)
             return;
-        bg.set_string('picture-options', 'none');
-        bg.set_string('picture-uri', '');
-        bg.set_string('picture-uri-dark', '');
-        bg.set_string('color-shading-type', 'solid');
-        bg.set_string('primary-color', p.colors.background);
+        changeRemembered(bg, BACKGROUND_KEYS, () => {
+            bg.set_string('picture-options', 'none');
+            bg.set_string('picture-uri', '');
+            bg.set_string('picture-uri-dark', '');
+            bg.set_string('color-shading-type', 'solid');
+            bg.set_string('primary-color', p.colors.background);
+        });
     }
 
     private _setPicture(path: string): void {
@@ -399,9 +405,11 @@ export class ThemeService {
         if (!bg)
             return;
         const uri = Gio.File.new_for_path(path).get_uri();
-        bg.set_string('picture-uri', uri);
-        bg.set_string('picture-uri-dark', uri);
-        bg.set_string('picture-options', 'zoom');
-        bg.set_string('primary-color', this.current.colors.background);
+        changeRemembered(bg, BACKGROUND_KEYS, () => {
+            bg.set_string('picture-uri', uri);
+            bg.set_string('picture-uri-dark', uri);
+            bg.set_string('picture-options', 'zoom');
+            bg.set_string('primary-color', this.current.colors.background);
+        });
     }
 }

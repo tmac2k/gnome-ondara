@@ -261,3 +261,100 @@ it('rejects a palette whose id is not an imported theme', () => {
         env: {HOME: home, PATH: bin, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')},
     })).toThrow();
 });
+
+it('takes VS Code\'s theme setting out of settings.json, keeping the rest', () => {
+    const script = `import sys; sys.path.insert(0, sys.argv[1]); import apply
+for text in sys.argv[2:]:
+    print(repr(apply.code_settings_without_theme(text)))`;
+    const out = execFileSync(python, ['-c', script, bundle,
+        '{\n    "workbench.colorTheme": "Ondara X",\n    "editor.fontSize": 12\n}\n',
+        '{\n    "editor.fontSize": 12,\n    "workbench.colorTheme": "Ondara X"\n}\n',
+        '{"workbench.colorTheme": "Ondara X"}',
+        '{\n  // mine\n  "[python]": {"workbench.colorTheme": "Other"}\n}\n',
+    ], {encoding: 'utf8'}).trim().split('\n');
+    expect(out).toEqual([
+        repr('{\n    "editor.fontSize": 12\n}\n'),
+        repr('{\n    "editor.fontSize": 12\n}\n'),
+        repr('{}'),
+        repr('{\n  // mine\n  "[python]": {"workbench.colorTheme": "Other"}\n}\n'),
+    ]);
+});
+
+/** Python's repr of a string with only quotes and newlines in it. */
+function repr(text: string): string {
+    return `'${text.replaceAll('\n', '\\n')}'`;
+}
+
+it('records what Ondara changed, and uninstall.sh puts back what the user has not changed since', () => {
+    const home = mkdtempSync(join(root, 'originals-'));
+    const conf = join(home, 'config');
+    const state = join(home, 'state');
+    const tools = join(home, 'bin');
+    mkdirSync(tools);
+    // A sandbox PATH: the themed apps are fakes, and no real gsettings, dconf or package manager is reachable.
+    for (const tool of ['dirname', 'rmdir', 'rm', 'id'])
+        execFileSync('sh', ['-c', `ln -s "$(command -v ${tool})" "${join(tools, tool)}"`]);
+    execFileSync('ln', ['-s', python, join(tools, 'python3')]);
+    for (const app of ['btop', 'htop'])
+        writeFileSync(join(tools, app), '#!/bin/sh\nexit 0\n', {mode: 0o700});
+    writeFileSync(join(tools, 'code'), `#!/bin/sh
+case "$1" in
+    --list-extensions) test ! -e "$HOME/installed" || echo ondara.ondara-themes@1.0.0 ;;
+    --install-extension) test -s "$2" && echo "$2" > "$HOME/installed" ;;
+    --uninstall-extension) rm -f "$HOME/installed" ;;
+esac
+`, {mode: 0o700});
+    writeFileSync(join(tools, 'dconf'), `#!${python}
+import os, sys
+verb, path = sys.argv[1:3]
+stored = os.path.join(os.environ['HOME'], 'dconf', path.strip('/').replace('/', '.'))
+if verb == 'write':
+    os.makedirs(os.path.dirname(stored), exist_ok=True)
+    open(stored, 'w').write(sys.argv[3])
+elif verb == 'reset':
+    os.path.exists(stored) and os.remove(stored)
+elif verb == 'read' and os.path.exists(stored):
+    print(open(stored).read())
+`, {mode: 0o700});
+    const env = {HOME: home, PATH: tools, XDG_CONFIG_HOME: conf, XDG_STATE_HOME: state,
+        XDG_DATA_HOME: join(home, 'data'), XDG_RUNTIME_DIR: home, TMPDIR: home};
+    const dconf = (path: string) => join(home, 'dconf', path.slice(1).replaceAll('/', '.'));
+
+    mkdirSync(join(conf, 'btop'), {recursive: true});
+    mkdirSync(join(conf, 'htop'), {recursive: true});
+    mkdirSync(join(conf, 'Code/User'), {recursive: true});
+    const btop = join(conf, 'btop/btop.conf');
+    const htop = join(conf, 'htop/htoprc');
+    const code = join(conf, 'Code/User/settings.json');
+    writeFileSync(btop, 'color_theme = "Nord"\nupdate_ms = 900\n');
+    writeFileSync(htop, 'color_scheme=6\n');
+    writeFileSync(code, '{\n    "workbench.colorTheme": "Solarized Dark",\n    "editor.fontSize": 12\n}\n');
+    execFileSync(python, [join(bundle, 'apply.py'), 'tmac2k'], {stdio: 'inherit', env});
+    execFileSync(python, [join(bundle, 'apply.py'), 'catppuccin-latte'], {stdio: 'inherit', env});
+    expect(readFileSync(code, 'utf8')).toContain('"workbench.colorTheme": "Ondara Catppuccin Latte"');
+
+    // The installer's dock setting, recorded through apply.py, and the extension's accent color.
+    const position = '/org/gnome/shell/extensions/dash-to-dock/dock-position';
+    execFileSync(join(tools, 'dconf'), ['write', position, "'LEFT'"], {env});
+    execFileSync(python, [join(bundle, 'apply.py'), '--remember-dconf', position, "'BOTTOM'"], {stdio: 'inherit', env});
+    const accent = '/org/gnome/desktop/interface/accent-color';
+    const scheme = '/org/gnome/desktop/interface/color-scheme';
+    execFileSync(join(tools, 'dconf'), ['write', accent, "'orange'"], {env});
+    execFileSync(join(tools, 'dconf'), ['write', scheme, "'default'"], {env});
+    writeFileSync(join(state, 'ondara/originals-shell.json'), JSON.stringify({dconf: {
+        [accent]: {previous: "'purple'", written: "'orange'"},
+        [scheme]: {previous: null, written: "'prefer-dark'"},
+    }}));
+
+    // The user picks their own htop colors afterwards: that stays.
+    writeFileSync(htop, 'color_scheme=5\n');
+    execFileSync('/bin/bash', ['uninstall.sh', '--keep-apps'], {stdio: ['ignore', 'ignore', 'inherit'], env});
+
+    expect(readFileSync(btop, 'utf8')).toBe('color_theme = "Nord"\nupdate_ms = 900\n');
+    expect(readFileSync(htop, 'utf8')).toBe('color_scheme=5\n');
+    expect(readFileSync(code, 'utf8')).toBe('{\n    "workbench.colorTheme": "Solarized Dark",\n    "editor.fontSize": 12\n}\n');
+    expect(readFileSync(dconf(position), 'utf8')).toBe("'BOTTOM'");
+    expect(readFileSync(dconf(accent), 'utf8')).toBe("'purple'");
+    expect(readFileSync(dconf(scheme), 'utf8')).toBe("'default'");
+    expect(existsSync(join(state, 'ondara'))).toBe(false);
+});

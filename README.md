@@ -200,21 +200,27 @@ Vim, Neovim and VS Code, resets any GNOME font an older version set to the Nerd
 Font if it still holds it, puts back the default terminal you had if it is still Ghostty and the default browser if it is still Chromium, takes Chromium back off the dock, and deletes Ondara's wallpapers, imported themes and
 Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
 
+Every other setting Ondara changes goes back to what it was before Ondara
+first changed it: GNOME's light or dark style, accent color and wallpaper, the
+dock's position, hiding and transparency, GNOME Terminal's and Ptyxis's
+colors, the lines Ondara set in Ghostty's, btop's and htop's configs (font,
+size, blur, opacity, theme, background, color scheme) and VS Code's color
+theme. Ondara records each one's earlier value in `~/.local/state/ondara/`
+when it first changes it. A setting you have changed yourself since stays as
+you set it. Settings changed by versions of Ondara from before it kept these
+records stay as they are.
+
 It then offers to remove the software `install.sh` installed. The installer
 lists each package, snap and file it installs in
 `~/.local/state/ondara/installed`, and only what is listed there is removed:
 software that was already on your computer stays, and so does a listed package
-that something else now depends on. Your settings and data for the removed apps
-stay. If you installed Ondara before the installer kept this list, no software
-is removed. Pass `--yes` to remove without being asked, `--keep-apps` to keep
-the software, or `--dry-run` to see what would happen without changing anything.
-
-Some settings stay as they are, because Ondara keeps no record of what they
-were before: GNOME's light or dark style, accent color and dock settings
-(except the dock showing at a touch of the edge in a virtual machine, which is
-reset),
-Ghostty's opacity, blur and font size, btop's transparent background, htop's
-color scheme and VS Code's chosen theme.
+that something you installed yourself depends on. On Debian and Ubuntu it also
+finds what versions of the installer from before this list installed, from
+apt's log (`/var/log/apt/history.log`): packages from transactions you ran
+with exactly the installer's `apt-get install -y` command. Your settings and
+data for the removed apps stay. Pass `--yes` to remove without being asked,
+`--keep-apps` to keep the software, or `--dry-run` to see what would happen
+without changing anything.
 
 For development, you need Node.js 18+ with npm, `glib-compile-schemas`, and
 `gnome-extensions`:

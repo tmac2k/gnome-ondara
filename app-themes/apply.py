@@ -17,6 +17,7 @@ import zlib
 ROOT = Path(__file__).resolve().parent
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ondara"
 
 
 def read(path):
@@ -43,16 +44,63 @@ def write(path, content):
             Path(tmp.name).unlink(missing_ok=True)
 
 
+def remember(section, target, previous, written, key=None):
+    """Record what Ondara changed, for uninstall.sh to put back.
+
+    The first change of a setting keeps what it held before (None: it was unset);
+    every change updates what Ondara wrote, so uninstall.sh only puts back a setting
+    that still holds Ondara's value and leaves one the user has changed since.
+    Sections: "lines" (file -> key -> line), "dconf" (path -> GVariant text),
+    "vscode" (settings.json -> theme name).
+    """
+    STATE.mkdir(parents=True, exist_ok=True)
+    record = STATE / "originals.json"
+    with (STATE / "originals.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            data = json.loads(read(record) or "{}")
+        except ValueError:
+            data = {}
+        entries = data.setdefault(section, {})
+        if key is not None:
+            entries = entries.setdefault(target, {})
+            target = key
+        if target not in entries:
+            if previous == written:
+                return
+            entries[target] = {"previous": previous}
+        entries[target]["written"] = written
+        write(record, json.dumps(data, indent=2) + "\n")
+
+
 def set_line(path, key, value, separator=" = "):
     text = read(path)
     line = key + separator + value
     pattern = re.compile(r"^[ \t]*" + re.escape(key) + r"[ \t]*=.*$", re.M)
-    write(path, pattern.sub(lambda _: line, text) if pattern.search(text)
+    found = pattern.search(text)
+    remember("lines", str(path), found[0] if found else None, line, key)
+    write(path, pattern.sub(lambda _: line, text) if found
           else text + ("" if not text or text.endswith("\n") else "\n") + line + "\n")
 
 
 def output(args, env=None):
     return subprocess.check_output(args, text=True, timeout=15, env=env).strip()
+
+
+def dconf_value(path):
+    """A setting as dconf prints it, or None when it is unset or dconf is missing."""
+    if not shutil.which("dconf"):
+        return None
+    return output(["dconf", "read", path]) or None
+
+
+def set_setting(schema, path, key, value):
+    # gsettings checks the value; dconf reads it back raw, the way uninstall.sh compares it.
+    before = dconf_value(path + key)
+    subprocess.run(["gsettings", "set", schema, key, value], check=True)
+    after = dconf_value(path + key)
+    if after is not None:
+        remember("dconf", path + key, before, after)
 
 
 def reload_signal(app, minimum):
@@ -150,8 +198,8 @@ def ptyxis(theme):
     write(DATA / "org.gnome.Ptyxis/palettes" / (name + ".palette"), (theme / "ptyxis.palette").read_text())
     uuid = ast.literal_eval(output(["gsettings", "get", "org.gnome.Ptyxis", "default-profile-uuid"]))
     if uuid:
-        profile = f"org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{uuid}/"
-        subprocess.run(["gsettings", "set", profile, "palette", name], check=True)
+        path = f"/org/gnome/Ptyxis/Profiles/{uuid}/"
+        set_setting("org.gnome.Ptyxis.Profile:" + path, path, "palette", name)
 
 
 def gnome_terminal_profile():
@@ -336,12 +384,12 @@ def default_browser():
 
 def gnome_terminal(theme):
     gnome_terminal_defaults()
-    profile = "org.gnome.Terminal.Legacy.Profile:" + gnome_terminal_profile()
+    path = gnome_terminal_profile()
     colors = dict(line.split("=", 1) for line in (theme / "ptyxis.palette").read_text().splitlines() if "=" in line)
     settings = {"palette": repr([colors[f"Color{i}"] for i in range(16)]), "foreground-color": colors["Foreground"],
                 "background-color": colors["Background"], "use-theme-colors": "false"}
     for key, value in settings.items():
-        subprocess.run(["gsettings", "set", profile, key, value], check=True)
+        set_setting("org.gnome.Terminal.Legacy.Profile:" + path, path, key, value)
 
 
 def editor(theme, nvim):
@@ -368,6 +416,47 @@ def editor(theme, nvim):
 # Tokenize JSONC so editing the top-level setting preserves comments, trailing
 # commas, nested language overrides and formatting in the rest of settings.json.
 TOKENS = re.compile(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/|[^\s]', re.S)
+
+
+def code_theme_span(text):
+    """Where settings.json sets the top-level workbench.colorTheme: (key token, value token), or None."""
+    tokens = [m for m in TOKENS.finditer(text) if not m[0].startswith(("//", "/*"))]
+    depth = 0
+    for i, token in enumerate(tokens):
+        if token[0] in ("{", "["):
+            depth += 1
+        elif token[0] in ("}", "]"):
+            depth -= 1
+        elif (depth == 1 and token[0].startswith('"') and i + 2 < len(tokens) and tokens[i + 1][0] == ":"
+              and json.loads(token[0]) == "workbench.colorTheme" and tokens[i + 2][0].startswith('"')):
+            return tokens, i
+    return None
+
+
+def code_theme(text):
+    """The top-level workbench.colorTheme in settings.json, or None."""
+    found = code_theme_span(text)
+    return json.loads(found[0][found[1] + 2][0]) if found else None
+
+
+def code_settings_without_theme(text):
+    """settings.json without its top-level workbench.colorTheme, keeping everything else."""
+    found = code_theme_span(text)
+    if not found:
+        return text
+    tokens, i = found
+    start, end = tokens[i].start(), tokens[i + 2].end()
+    if i + 3 < len(tokens) and tokens[i + 3][0] == ",":
+        end = tokens[i + 3].end()
+    elif tokens[i - 1][0] == ",":
+        start = tokens[i - 1].start()
+    # Take the whole line when the setting had it to itself.
+    line_start = text.rfind("\n", 0, start) + 1
+    if not text[line_start:start].strip():
+        newline = text.find("\n", end)
+        if newline != -1 and not text[end:newline].strip():
+            start, end = line_start, newline + 1
+    return text[:start] + text[end:]
 
 
 def code_settings(text, label):
@@ -414,7 +503,10 @@ def vscode(theme):
     if f"ondara.{manifest['name']}@{manifest['version']}" not in output(["code", "--list-extensions", "--show-versions"]).splitlines():
         subprocess.run(["code", "--install-extension", str(package)], check=True, timeout=60)
     # The CLI can take a few seconds. Keep any settings edits made in the meantime.
-    write(settings, code_settings(read(settings), label))
+    text = read(settings)
+    new = code_settings(text, label)
+    remember("vscode", str(settings), code_theme(text.lstrip("\ufeff")), label)
+    write(settings, new)
 
 
 def render_imported(palette):
@@ -463,6 +555,12 @@ def main():
             gnome_terminal_defaults()
         if shutil.which("dconf"):
             reset_system_fonts()
+        return
+    # install.sh records a setting it changed itself: `apply.py --remember-dconf PATH BEFORE`.
+    if sys.argv[1:2] == ["--remember-dconf"] and len(sys.argv) == 4:
+        after = dconf_value(sys.argv[2])
+        if after is not None:
+            remember("dconf", sys.argv[2], sys.argv[3] or None, after)
         return
     palette = json.load(sys.stdin) if sys.argv[1:] == ["--palette"] else None
     if palette is None:
