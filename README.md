@@ -177,6 +177,32 @@ It rebuilds, replaces the installed copy, and keeps Ondara enabled. GNOME
 Shell keeps extension code in memory, so log out and back in (Wayland) or
 restart the shell with Alt+F2 → `r` (X11) to load the new version.
 
+To uninstall:
+
+```sh
+./uninstall.sh
+```
+
+This turns Ondara off, which puts back the GNOME shortcuts and workspace
+settings it changed, and deletes the extension and its settings. It takes
+Ondara's themes back out of Ghostty, GNOME Terminal, Ptyxis, btop, Starship,
+Vim, Neovim and VS Code, and deletes Ondara's wallpapers, imported themes and
+Nerd Font. Wallpapers you added yourself stay unless you pass `--purge`.
+
+It then offers to remove the software `install.sh` installed. The installer
+lists each package, snap and file it installs in
+`~/.local/state/ondara/installed`, and only what is listed there is removed:
+software that was already on your computer stays, and so does a listed package
+that something else now depends on. Your settings and data for the removed apps
+stay. If you installed Ondara before the installer kept this list, no software
+is removed. Pass `--yes` to remove without being asked, `--keep-apps` to keep
+the software, or `--dry-run` to see what would happen without changing anything.
+
+Some settings stay as they are, because Ondara keeps no record of what they
+were before: GNOME's light or dark style, accent color and dock settings,
+Ghostty's opacity, blur and font size, btop's transparent background, htop's
+color scheme and VS Code's chosen theme.
+
 For development, you need Node.js 18+ with npm, `glib-compile-schemas`, and
 `gnome-extensions`:
 

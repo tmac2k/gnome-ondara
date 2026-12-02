@@ -1,0 +1,599 @@
+#!/usr/bin/env bash
+# Uninstall Ondara: turn the extension off and delete it, take Ondara's themes
+# back out of the apps it themed, delete its wallpapers, font and data, and
+# remove the software install.sh installed.
+#
+# install.sh lists every package, snap and file it installs in
+# ~/.local/state/ondara/installed. Only what is listed there is removed, so
+# software that was already on the computer stays, and so does a listed package
+# that something else has come to depend on.
+#
+#   ./uninstall.sh              uninstall, asking before removing apps
+#   ./uninstall.sh --yes        remove the apps without asking
+#   ./uninstall.sh --keep-apps  leave the apps install.sh installed
+#   ./uninstall.sh --purge      also delete wallpapers you added under ~/.local/share/ondara
+#   ./uninstall.sh --dry-run    show what would be done and change nothing
+set -euo pipefail
+cd "$(dirname "$0")"
+
+ASSUME_YES=false
+KEEP_APPS=false
+PURGE=false
+DRY_RUN=false
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes) ASSUME_YES=true ;;
+        --keep-apps) KEEP_APPS=true ;;
+        --purge) PURGE=true ;;
+        -n|--dry-run) DRY_RUN=true ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+
+UUID=ondara@tmac2k.github.io
+if [ -f metadata.json ]; then
+    UUID=$(python3 -c 'import json; print(json.load(open("metadata.json"))["uuid"])')
+fi
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ondara"
+MANIFEST="$STATE_DIR/installed"
+
+if $DRY_RUN; then
+    echo "Dry run: this is what uninstalling would do. Nothing is changed."
+fi
+
+# ---- The extension, app themes, wallpapers, font and data ----
+
+ONDARA_DRY_RUN=$DRY_RUN ONDARA_PURGE=$PURGE python3 - "$UUID" "$PWD" "$MANIFEST" <<'PY'
+import ast, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, time
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+uuid, repo, manifest = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+DRY = os.environ.get("ONDARA_DRY_RUN") == "true"
+PURGE = os.environ.get("ONDARA_PURGE") == "true"
+HOME = Path.home()
+
+
+def xdg(variable, default):
+    return Path(os.environ.get(variable) or HOME / default)
+
+
+CONFIG, DATA = xdg("XDG_CONFIG_HOME", ".config"), xdg("XDG_DATA_HOME", ".local/share")
+STATE, CACHE = xdg("XDG_STATE_HOME", ".local/state") / "ondara", xdg("XDG_CACHE_HOME", ".cache") / "ondara"
+EXT = DATA / "gnome-shell/extensions" / uuid
+SHARE = DATA / "ondara"
+FONT = DATA / "fonts/ondara-jetbrainsmono-nerd"
+SCHEMA, DCONF = "org.gnome.shell.extensions.ondara", "/org/gnome/shell/extensions/ondara/"
+SHELL, WM = "org.gnome.shell", "org.gnome.desktop.wm.keybindings"
+
+heading = None
+
+
+def section(title):
+    global heading
+    heading = title
+
+
+def step(text, action=None):
+    """Say what is being done, and do it unless this is a dry run."""
+    global heading
+    if heading:
+        print("\n" + heading)
+        heading = None
+    print("  " + text)
+    if action and not DRY:
+        try:
+            action()
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"  Warning: that failed: {error}", file=sys.stderr)
+
+
+def short(path):
+    text = str(path)
+    return "~" + text[len(str(HOME)):] if text.startswith(str(HOME) + "/") else text
+
+
+def call(*args, timeout=30):
+    subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+
+
+def out(*args, timeout=30):
+    """A command's output, or None when it is missing or fails."""
+    if not shutil.which(args[0]):
+        return None
+    try:
+        result = subprocess.run(args, text=True, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def value(raw):
+    """A GVariant printed by gsettings or dconf, as a Python value."""
+    if raw is None:
+        return None
+    raw = re.sub(r"^@\S+ ", "", raw)
+    if raw in ("true", "false"):
+        return raw == "true"
+    try:
+        return ast.literal_eval(raw)
+    except (ValueError, SyntaxError):
+        return None
+
+
+def read(path):
+    try:
+        return path.read_text()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def write(path, content):
+    # Follow dotfile symlinks and replace the complete file, keeping its permissions.
+    path = path.resolve()
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        try:
+            tmp.write(content.encode())
+            os.fchmod(tmp.fileno(), stat.S_IMODE(path.stat().st_mode))
+            tmp.close()
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def remove(path):
+    if not path.is_symlink() and not path.exists():
+        return False
+    step(f"Remove {short(path)}",
+         lambda: shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink())
+    return True
+
+
+def remove_if_empty(*directories):
+    if not DRY:
+        for directory in directories:
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+
+
+def enabled_extensions():
+    items = value(out("gsettings", "get", SHELL, "enabled-extensions"))
+    return items if isinstance(items, list) else []
+
+
+def set_enabled(items):
+    call("gsettings", "set", SHELL, "enabled-extensions", json.dumps(items))
+
+
+# The names and terminal colors of every theme Ondara could have applied.
+themes = []
+for root in (EXT / "app-themes", repo / "build/app-themes", STATE / "imported-app-theme"):
+    for folder in (root.iterdir() if root.is_dir() else ()):
+        if (folder / "label").is_file():
+            colors = dict(line.split("=", 1) for line in read(folder / "ptyxis.palette").splitlines() if "=" in line)
+            themes.append((read(folder / "label"), [colors.get(f"Color{i}", "").lower() for i in range(16)]))
+labels = {label for label, _ in themes}
+
+# ---------------------------------------------------------------- extension
+
+section("Extension")
+schemas = next((d for d in (EXT / "schemas", repo / "build/schemas") if (d / "gschemas.compiled").is_file()), None)
+
+
+def backups():
+    """What Ondara changed in GNOME's own settings and hasn't put back."""
+    found = {}
+    for key in ("keybinding-backup", "added-workspace-keys", "workspace-prefs-backup", "edge-tiling-backup"):
+        if schemas:
+            text = value(out("gsettings", "--schemadir", str(schemas), "get", SCHEMA, key))
+        else:
+            text = value(out("dconf", "read", DCONF + key))
+        try:
+            if text:
+                found[key] = json.loads(text)
+        except ValueError:
+            pass
+    return found
+
+
+# A running Ondara puts GNOME's settings back itself when it is turned off.
+running = uuid in (out("gnome-extensions", "list", "--enabled") or "").split()
+if running:
+    step("Turn Ondara off, which puts back the GNOME shortcuts and workspace settings it changed",
+         lambda: call("gnome-extensions", "disable", uuid))
+    if not DRY:
+        time.sleep(0.5)
+        deadline = time.monotonic() + 5
+        while backups() and time.monotonic() < deadline:
+            time.sleep(0.25)
+
+MODIFIERS = {"ctrl": "control", "ctl": "control", "primary": "control", "mod1": "alt", "mod4": "super"}
+
+
+def accel(text):
+    # Two spellings of the same keys compare equal (src/core/accel.ts).
+    mods = sorted({MODIFIERS.get(m.lower(), m.lower()) for m in re.findall(r"<([^>]+)>", text)})
+    return "+".join([*mods, re.sub(r"<[^>]+>", "", text).strip().lower()])
+
+
+def restore(left):
+    # What the extension's own disable() does, for when it could not run.
+    for schema, keys in (left.get("keybinding-backup") or {}).items():
+        for key, accels in keys.items():
+            try:
+                call("gsettings", "set", schema, key, json.dumps(accels))
+            except subprocess.SubprocessError:
+                pass  # that schema's owner is no longer installed
+    for key, added in (left.get("added-workspace-keys") or {}).items():
+        current = value(out("gsettings", "get", WM, key))
+        if isinstance(current, list):
+            drop = {accel(a) for a in added}
+            call("gsettings", "set", WM, key, json.dumps([a for a in current if accel(a) not in drop]))
+    prefs = left.get("workspace-prefs-backup")
+    if isinstance(prefs, dict):
+        call("gsettings", "set", "org.gnome.desktop.wm.preferences", "num-workspaces", str(int(prefs["count"])))
+        call("gsettings", "set", "org.gnome.mutter", "dynamic-workspaces", "true" if prefs["dynamic"] else "false")
+    if "edge-tiling-backup" in left:
+        call("gsettings", "set", "org.gnome.mutter", "edge-tiling", "true" if left["edge-tiling-backup"] else "false")
+
+
+left = {} if DRY and running else backups()
+if left:
+    step("Put back the GNOME shortcuts and workspace settings Ondara changed", lambda: restore(left))
+
+if uuid in enabled_extensions() and not (DRY and running):
+    step("Take Ondara out of GNOME's enabled extensions",
+         lambda: set_enabled([u for u in enabled_extensions() if u != uuid]))
+if shutil.which("dconf"):
+    if out("dconf", "list", DCONF):
+        step("Reset Ondara's settings", lambda: call("dconf", "reset", "-f", DCONF))
+elif schemas:
+    step("Reset Ondara's settings",
+         lambda: call("gsettings", "--schemadir", str(schemas), "reset-recursively", SCHEMA))
+remove(EXT)
+for stage in EXT.parent.glob(uuid + ".new.*"):
+    remove(stage)
+
+# Extensions install.sh turned off (ext) or on (enabled).
+entries = [line.split("\t") for line in read(manifest).splitlines()]
+roots = (DATA, Path("/usr/local/share"), Path("/usr/share"))
+for kind, other in ((e[0], e[1]) for e in entries if len(e) == 2):
+    present = any((root / "gnome-shell/extensions" / other).is_dir() for root in roots)
+    if kind == "ext" and present and other not in enabled_extensions():
+        step(f"Turn {other} back on, which installing Ondara turned off",
+             lambda other=other: set_enabled([*enabled_extensions(), other]))
+    elif kind == "enabled" and other in enabled_extensions():
+        step(f"Turn {other} off, which installing Ondara turned on",
+             lambda other=other: set_enabled([u for u in enabled_extensions() if u != other]))
+
+# ---------------------------------------------------------------- app themes
+
+section("App themes")
+
+# btop
+remove(CONFIG / "btop/themes/ondara.theme")
+conf = CONFIG / "btop/btop.conf"
+text = read(conf)
+new = re.sub(r'^([ \t]*color_theme[ \t]*=[ \t]*)"ondara"[ \t]*$', r'\1"Default"', text, flags=re.M)
+if new != text:
+    step(f"Set btop's theme back to Default in {short(conf)}", lambda: write(conf, new))
+
+# Ghostty. Its font line goes only when Ondara's copy of the font is the only one.
+remove(CONFIG / "ghostty/themes/Ondara")
+remove_if_empty(CONFIG / "ghostty/themes")
+font_files = (out("fc-list", "JetBrainsMono Nerd Font", "file") or "").splitlines()
+font_is_ondaras = FONT.is_dir() and all(str(FONT) + "/" in line for line in font_files)
+for conf in (CONFIG / "ghostty/config.ghostty", CONFIG / "ghostty/config"):
+    text = read(conf)
+    new = re.sub(r'^[ \t]*config-file[ \t]*=[ \t]*"?themes/Ondara"?[ \t]*\n?', "", text, flags=re.M)
+    if font_is_ondaras:
+        new = re.sub(r'^[ \t]*font-family[ \t]*=[ \t]*"JetBrainsMono Nerd Font"[ \t]*\n?', "", new, flags=re.M)
+    if new != text:
+        step(f"Take Ondara's theme{' and font' if font_is_ondaras else ''} out of {short(conf)}",
+             lambda conf=conf, new=new: write(conf, new))
+
+# Starship
+remove(CONFIG / "ondara")
+bashrc = HOME / ".bashrc"
+text = read(bashrc)
+new = re.sub(r"\n?^# >>> ondara\b.*?^# <<< ondara[^\n]*\n?", "", text, flags=re.M | re.S)
+if new != text:
+    step(f"Take Ondara's Starship block out of {short(bashrc)}", lambda: write(bashrc, new))
+
+# Ptyxis
+for label in sorted(labels):
+    remove(DATA / "org.gnome.Ptyxis/palettes" / (label + ".palette"))
+profile = value(out("gsettings", "get", "org.gnome.Ptyxis", "default-profile-uuid"))
+if profile:
+    profile = f"org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{profile}/"
+    if value(out("gsettings", "get", profile, "palette")) in labels:
+        step("Reset Ptyxis's palette", lambda: call("gsettings", "reset", profile, "palette"))
+
+# GNOME Terminal: the keys that still hold what Ondara wrote, and its colors
+# when they are still one of Ondara's themes.
+profile = value(out("gsettings", "get", "org.gnome.Terminal.ProfilesList", "default"))
+if profile and shutil.which("dconf"):
+    path = f"/org/gnome/terminal/legacy/profiles:/:{profile}/"
+    try:
+        written = json.loads(read(STATE / "gnome-terminal.json") or "{}")
+    except ValueError:
+        written = {}
+    keys = [key for key, wrote in written.items() if out("dconf", "read", path + key) == wrote]
+    palette = value(out("dconf", "read", path + "palette"))
+    if isinstance(palette, list) and [str(c).lower() for c in palette] in [colors for _, colors in themes]:
+        keys += ["palette", "foreground-color", "background-color", "use-theme-colors"]
+    if keys:
+        step("Reset GNOME Terminal's " + ", ".join(keys),
+             lambda: [call("dconf", "reset", path + key) for key in keys])
+
+# Vim and Neovim
+vim, nvim = HOME / ".vim", CONFIG / (os.environ.get("NVIM_APPNAME") or "nvim")
+for directory, colors in ((vim, "ondara.vim"), (nvim, "ondara.lua")):
+    remove(directory / "colors" / colors)
+    remove(directory / "after/plugin/ondara-theme.vim")
+    remove_if_empty(directory / "colors", directory / "after/plugin", directory / "after")
+
+# VS Code
+installed = (out("code", "--list-extensions", timeout=60) or "").splitlines()
+for extension in ("ondara.ondara-themes", "ondara.ondara-imported-theme"):
+    if extension in installed:
+        step(f"Uninstall the VS Code extension {extension}",
+             lambda extension=extension: call("code", "--uninstall-extension", extension, timeout=60))
+
+# ---------------------------------------------------------------- wallpapers, font, data
+
+section("Wallpapers, font and data")
+
+
+def blob(path):
+    data = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def inside(path, directories):
+    return any(d == path or d in path.parents for d in directories)
+
+
+# Ondara's own wallpapers: every image this checkout ships or has shipped, and
+# the folders of imported themes. Anything else under ~/.local/share/ondara is
+# the user's, and stays unless --purge.
+backgrounds = SHARE / "backgrounds"
+if PURGE:
+    doomed_dirs, doomed_files = [SHARE], []
+else:
+    shipped = {blob(f) for f in (repo / "backgrounds").rglob("*") if f.is_file()}
+    history = out("git", "-C", str(repo), "rev-list", "--objects", "--all", "--", "backgrounds", timeout=120)
+    shipped |= {line.split()[0] for line in (history or "").splitlines()}
+    imported = [d.name for d in (SHARE / "themes").iterdir() if d.is_dir()] if (SHARE / "themes").is_dir() else []
+    doomed_dirs = [SHARE / "themes"] + [backgrounds / name for name in imported]
+    doomed_files = [f for f in backgrounds.rglob("*")
+                    if f.is_file() and not f.is_symlink() and not inside(f, doomed_dirs) and blob(f) in shipped]
+kept = [f for f in SHARE.rglob("*")
+        if not f.is_dir() and not inside(f, doomed_dirs) and f not in set(doomed_files)]
+
+# The desktop wallpaper, when it is one of the images about to go.
+BACKGROUND = "org.gnome.desktop.background"
+for key in ("picture-uri", "picture-uri-dark"):
+    uri = value(out("gsettings", "get", BACKGROUND, key)) or ""
+    image = Path(unquote(urlparse(uri).path)) if uri.startswith("file://") else None
+    if image and SHARE in image.parents and image not in kept:
+        step("Reset the desktop wallpaper, which is one of Ondara's",
+             lambda: [call("gsettings", "reset", BACKGROUND, k) for k in
+                      ("picture-uri", "picture-uri-dark", "picture-options", "primary-color", "color-shading-type")])
+        break
+
+for directory in doomed_dirs:
+    remove(directory)
+if doomed_files:
+    step(f"Remove Ondara's {len(doomed_files)} wallpapers from {short(backgrounds)}",
+         lambda: [f.unlink() for f in doomed_files])
+if kept:
+    step(f"Keep {len(kept)} file{'s' if len(kept) > 1 else ''} of yours in {short(SHARE)} (--purge deletes them too)")
+elif SHARE.is_dir() and not DRY:
+    for directory in sorted((d for d in SHARE.rglob("*") if d.is_dir()), reverse=True):
+        remove_if_empty(directory)
+    remove_if_empty(SHARE)
+
+if remove(FONT) and not DRY and shutil.which("fc-cache"):
+    subprocess.run(["fc-cache", "-f"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+remove(CACHE)
+for child in (sorted(STATE.iterdir()) if STATE.is_dir() else ()):
+    if child != manifest:
+        remove(child)
+
+# Keep the record of installed software for the next step; the rest is dealt with.
+if manifest.is_file() and not DRY:
+    software = ["\t".join(e) for e in entries if e[0] in ("pkg", "snap", "file")]
+    if software:
+        manifest.write_text("\n".join(software) + "\n")
+    else:
+        manifest.unlink()
+remove_if_empty(STATE)
+PY
+
+# ---- Software install.sh installed ----
+
+pkg_installed() {
+    case "$1" in
+        apt-get) [ "$(dpkg-query -W -f='${db:Status-Status}' "$2" 2>/dev/null)" = installed ] ;;
+        dnf|zypper) rpm -q "$2" >/dev/null 2>&1 ;;
+        pacman) pacman -Qq "$2" >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Whether a line of the record names something that is still installed.
+still_installed() {
+    local kind a b
+    IFS=$'\t' read -r kind a b <<< "$1"
+    case "$kind" in
+        pkg) pkg_installed "$a" "$b" ;;
+        snap) snap list "$a" >/dev/null 2>&1 ;;
+        file) [[ "$a" == "$HOME"/* ]] && [ -f "$a" ] ;;
+        *) return 1 ;;
+    esac
+}
+
+pm="" pkgs=() snaps=() files=() needed=()
+if [ -f "$MANIFEST" ]; then
+    while IFS= read -r line; do
+        still_installed "$line" || continue
+        IFS=$'\t' read -r kind a b <<< "$line"
+        case "$kind" in
+            pkg) pm=$a; pkgs+=("$b") ;;
+            snap) snaps+=("$a") ;;
+            file) files+=("$a") ;;
+        esac
+    done < "$MANIFEST"
+fi
+
+# Move a package from pkgs to needed. Fails when it wasn't in pkgs.
+drop() {
+    local p rest=() found=1
+    for p in "${pkgs[@]}"; do
+        if [ "$p" = "$1" ]; then found=0; else rest+=("$p"); fi
+    done
+    if [ $found -eq 0 ]; then
+        pkgs=("${rest[@]}")
+        needed+=("$1")
+    fi
+    return $found
+}
+
+# Keep every package that something outside the list depends on: removing it
+# would take that other software with it, or break it.
+keep_needed() {
+    local p all sim extra out culprits changed cap
+    case "$pm" in
+        apt-get)
+            all=("${pkgs[@]}")
+            for p in "${all[@]}"; do
+                if ! sim=$(LC_ALL=C apt-get -s remove "$p" 2>/dev/null); then
+                    drop "$p" || true
+                    continue
+                fi
+                extra=$(awk '$1 == "Remv" {print $2}' <<< "$sim" | grep -vxFf <(printf '%s\n' "${all[@]}") || true)
+                if [ -n "$extra" ]; then drop "$p" || true; fi
+            done ;;
+        dnf|zypper|pacman)
+            while [ ${#pkgs[@]} -gt 0 ]; do
+                if [ "$pm" = pacman ]; then
+                    # ":: removing nodejs breaks dependency 'nodejs' required by npm"
+                    out=$(LC_ALL=C pacman -R --print "${pkgs[@]}" 2>&1) && break
+                    culprits=$(sed -n 's/.*removing \([^ ]*\) breaks dependency.*/\1/p' <<< "$out")
+                else
+                    # "nodejs >= 20 is needed by (installed) some-package-1.0-1.x86_64"
+                    out=$(LC_ALL=C rpm -e --test "${pkgs[@]}" 2>&1) && break
+                    culprits=$(grep 'is needed by' <<< "$out" | while read -r cap _; do
+                        rpm -q --whatprovides "$cap" --qf '%{NAME}\n' 2>/dev/null || true
+                    done || true)
+                fi
+                changed=false
+                for p in $culprits; do
+                    if drop "$p"; then changed=true; fi
+                done
+                # Not a message this understands: keep them all rather than guess.
+                if ! $changed; then
+                    needed+=("${pkgs[@]}")
+                    pkgs=()
+                fi
+            done ;;
+    esac
+}
+
+remove_pkgs() {
+    local p
+    case "$pm" in
+        apt-get)
+            sudo apt-get remove -y "${pkgs[@]}" || return 1
+            # Purging Chrome also removes the Google package source it added.
+            for p in "${pkgs[@]}"; do
+                if [ "$p" = google-chrome-stable ]; then sudo apt-get purge -y "$p" || true; fi
+            done ;;
+        dnf) sudo dnf remove -y --noautoremove "${pkgs[@]}" ;;
+        zypper) sudo zypper remove -y "${pkgs[@]}" ;;
+        pacman) sudo pacman -R --noconfirm "${pkgs[@]}" ;;
+    esac
+}
+
+confirm() {
+    local answer
+    if $ASSUME_YES; then return 0; fi
+    [ -t 0 ] || return 1
+    read -r -p "$1 [y/N] " answer
+    case "$answer" in [yY]|[yY][eE][sS]) return 0 ;; *) return 1 ;; esac
+}
+
+echo
+echo "Software"
+if [ ${#pkgs[@]} -gt 0 ]; then keep_needed; fi
+if [ ${#needed[@]} -gt 0 ]; then
+    echo "  Keeping ${needed[*]}: other software installed since depends on it."
+fi
+total=$((${#pkgs[@]} + ${#snaps[@]} + ${#files[@]}))
+removed_apps=false
+if [ ! -f "$MANIFEST" ]; then
+    echo "  There is no record of software installed by install.sh, so none is removed."
+    echo "  (Either it installed nothing, or Ondara was installed before it kept a record."
+    echo "  Then it may have installed Ghostty, Chrome, Chromium, Dash to Dock, htop, btop,"
+    echo "  vim, Neovim, Starship or Node.js: remove any you don't want with your package manager.)"
+elif [ "$total" -eq 0 ]; then
+    echo "  Nothing install.sh installed is left to remove."
+else
+    echo "  install.sh installed these, which weren't on this computer before:"
+    if [ ${#pkgs[@]} -gt 0 ]; then echo "    packages: ${pkgs[*]}"; fi
+    if [ ${#snaps[@]} -gt 0 ]; then echo "    snaps:    ${snaps[*]}"; fi
+    if [ ${#files[@]} -gt 0 ]; then echo "    files:    ${files[*]}"; fi
+    if $DRY_RUN; then
+        if $KEEP_APPS; then echo "  They would stay (--keep-apps)."; else echo "  They would be removed."; fi
+    elif $KEEP_APPS; then
+        echo "  Keeping them (--keep-apps). Run ./uninstall.sh again to remove them."
+    elif ! confirm "  Remove them? Your settings and data for them stay."; then
+        echo "  Keeping them. Run ./uninstall.sh again (or with --yes) to remove them."
+    else
+        removed_apps=true
+        if [ ${#pkgs[@]} -gt 0 ]; then
+            remove_pkgs || echo "Warning: could not remove ${pkgs[*]}" >&2
+        fi
+        for snap in "${snaps[@]}"; do
+            sudo snap remove "$snap" || echo "Warning: could not remove the $snap snap" >&2
+        done
+        for file in "${files[@]}"; do
+            rm -f -- "$file" && echo "  Removed $file"
+        done
+    fi
+fi
+
+# Keep the record of whatever is still installed, so a later run can remove it.
+if ! $DRY_RUN && [ -f "$MANIFEST" ]; then
+    remaining=$(while IFS= read -r line; do
+        if still_installed "$line"; then printf '%s\n' "$line"; fi
+    done < "$MANIFEST")
+    if [ -n "$remaining" ]; then
+        printf '%s\n' "$remaining" > "$MANIFEST"
+    else
+        rm -f "$MANIFEST"
+        rmdir "$STATE_DIR" 2>/dev/null || true
+    fi
+fi
+
+if $DRY_RUN; then exit 0; fi
+
+echo
+echo "Ondara is uninstalled."
+if $removed_apps; then
+    case "$pm" in
+        apt-get) echo "Packages that came along as dependencies are still installed; 'sudo apt autoremove' removes the unused ones." ;;
+        dnf) echo "Packages that came along as dependencies are still installed; 'sudo dnf autoremove' removes the unused ones." ;;
+    esac
+fi
+echo "Left as they are, because Ondara kept no record of what they were before: GNOME's"
+echo "light or dark style, accent color and dock settings; Ghostty's opacity, blur and"
+echo "font size; btop's transparent background; htop's color scheme; VS Code's chosen theme."
+if [ "${XDG_SESSION_TYPE:-}" = "x11" ]; then
+    echo "Restart GNOME Shell to unload Ondara's code: press Alt+F2, type r, press Enter."
+else
+    echo "Log out and back in to unload Ondara's code from GNOME Shell."
+fi
