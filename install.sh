@@ -97,7 +97,8 @@ fi
 # Ghostty is what Super+Enter opens, so it is always installed when missing.
 # The rest are offered. Distro packages come first; Starship and Ghostty
 # aren't packaged everywhere, so they fall back to Starship's own installer
-# (into ~/.local/bin) and the Ghostty snap.
+# (into ~/.local/bin), and to the community Ghostty .deb on Debian and Ubuntu
+# or else the Ghostty snap.
 
 # command:package for each package manager. vim is vim-enhanced on Fedora.
 apps_for() {
@@ -124,6 +125,22 @@ pkg_install() {
         pacman) sudo pacman -S --needed "$@" ;;
         zypper) sudo zypper install -y "$@" ;;
     esac
+}
+
+# Debian and Ubuntu don't package Ghostty. ghostty.org points them at the
+# community .deb builds from mkasberg/ghostty-ubuntu, whose installer picks the
+# build for this release and architecture. It downloads into the current
+# directory, so it runs from a temporary one.
+install_ghostty_deb() {
+    local tmp status=0
+    tmp=$(mktemp -d) || return 1
+    (
+        cd "$tmp" &&
+        curl -fsSL -o install-ghostty.sh https://raw.githubusercontent.com/mkasberg/ghostty-ubuntu/HEAD/install.sh &&
+        bash install-ghostty.sh
+    ) || status=$?
+    rm -rf "$tmp"
+    return $status
 }
 
 confirm() {
@@ -195,11 +212,13 @@ if ! $SKIP_APPS; then
                         echo "Warning: install curl to get Starship, or see https://starship.rs" >&2
                     fi ;;
                 ghostty)
-                    if command -v snap >/dev/null; then
+                    if [ "$PM" = apt-get ] && command -v curl >/dev/null && install_ghostty_deb; then
+                        :
+                    elif command -v snap >/dev/null; then
                         sudo snap install ghostty --classic ||
                             echo "Warning: could not install Ghostty" >&2
                     else
-                        echo "Warning: Ghostty isn't packaged for this system; see https://ghostty.org/docs/install/binary" >&2
+                        echo "Warning: could not install Ghostty; see https://ghostty.org/docs/install/binary" >&2
                     fi ;;
                 *) echo "Warning: no package for $app; install it yourself" >&2 ;;
             esac
