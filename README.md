@@ -204,7 +204,13 @@ What each part does:
   default terminal (`~/.config/xdg-terminals.list`, GNOME's default-terminal
   setting, and on Debian and Ubuntu `x-terminal-emulator`) and is pinned to the
   dock. This happens once, so a terminal you pick afterwards stays, and so does
-  Ghostty off the dock if you unpin it.
+  Ghostty off the dock if you unpin it. Ghostty needs OpenGL 4.3; where the GPU
+  can't provide it (the virtual GPUs in VMware and VirtualBox offer 4.1, and
+  Ghostty quits at launch with `failed to create EGL context`), it renders in
+  software instead: `LIBGL_ALWAYS_SOFTWARE=1` goes in a drop-in for its systemd
+  user service and in a copy of its desktop entry in
+  `~/.local/share/applications`. Running `ghostty` from a shell yourself there
+  needs the same variable.
 - **Dock**: see [Dock](#dock).
 - **Starship** comes from your package manager, or its own installer into
   `~/.local/bin`, and its prompt is turned on in `~/.bashrc` in the theme's

@@ -398,6 +398,18 @@ for conf in (CONFIG / "ghostty/config.ghostty", CONFIG / "ghostty/config"):
     if new != text:
         step(f"Take Ondara's theme{' and font' if font_is_ondaras else ''} out of {short(conf)}",
              lambda conf=conf, new=new: write(conf, new))
+# Ghostty's software rendering, set up where the GPU lacks OpenGL 4.3
+# (ghostty_software_gl in lib/components/apps.sh); only Ondara's marked copies.
+GHOSTTY_GL_MARK = "Ondara: Ghostty needs OpenGL 4.3, which this GPU lacks"
+ghostty_dropin = CONFIG / "systemd/user/app-com.mitchellh.ghostty.service.d/ondara-software-gl.conf"
+software_gl = [path for path in (ghostty_dropin, DATA / "applications/com.mitchellh.ghostty.desktop")
+               if GHOSTTY_GL_MARK in read(path)]
+for path in software_gl:
+    remove(path)
+if software_gl:
+    remove_if_empty(ghostty_dropin.parent)
+    if shutil.which("systemctl"):
+        step("Reload systemd's user units", lambda: call("systemctl", "--user", "daemon-reload"))
 
 # Starship
 remove(CONFIG / "ondara")

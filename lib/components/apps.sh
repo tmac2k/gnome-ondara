@@ -182,12 +182,118 @@ prefer_alternative() {
     fi
 }
 
+# Ghostty needs OpenGL 4.3. Some GPUs, such as the virtual ones in VMware and
+# VirtualBox (vmwgfx, OpenGL 4.1), can't create that context, so Ghostty quits
+# at launch with "failed to create EGL context err=error.BadMatch". There,
+# Mesa's software renderer (llvmpipe) runs it instead. GNOME starts Ghostty by
+# D-Bus activation, which goes through its systemd user service, so the
+# variable goes in a drop-in for that; a copy of its desktop entry sets it too,
+# for launchers that run Exec= directly. Both carry GHOSTTY_GL_MARK, so a later
+# run (once the GPU can do 4.3) and uninstall.sh delete only Ondara's copies.
+GHOSTTY_GL_MARK="Ondara: Ghostty needs OpenGL 4.3, which this GPU lacks"
+GHOSTTY_GL_DROPIN="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/app-com.mitchellh.ghostty.service.d/ondara-software-gl.conf"
+GHOSTTY_GL_DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/com.mitchellh.ghostty.desktop"
+
+# Whether this GPU can create the OpenGL 4.3 core context Ghostty asks for:
+# 0 it can, 1 it can't, 2 couldn't tell (no libEGL, no GPU device).
+gl43_status() {
+    env -u LIBGL_ALWAYS_SOFTWARE -u GALLIUM_DRIVER python3 - <<'PY'
+import ctypes, ctypes.util, sys
+name = ctypes.util.find_library("EGL")
+if not name:
+    sys.exit(2)
+egl = ctypes.CDLL(name)
+egl.eglGetProcAddress.restype = ctypes.c_void_p
+egl.eglGetProcAddress.argtypes = [ctypes.c_char_p]
+egl.eglGetDisplay.restype = ctypes.c_void_p
+egl.eglGetDisplay.argtypes = [ctypes.c_void_p]
+egl.eglInitialize.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+egl.eglCreateContext.restype = ctypes.c_void_p
+egl.eglCreateContext.argtypes = [ctypes.c_void_p] * 3 + [ctypes.POINTER(ctypes.c_int)]
+egl.eglDestroyContext.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+egl.eglTerminate.argtypes = [ctypes.c_void_p]
+# Mesa's surfaceless platform: the GPU's render node, without a session.
+display = None
+address = egl.eglGetProcAddress(b"eglGetPlatformDisplayEXT")
+if address:
+    get_platform = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p)(address)
+    display = get_platform(0x31DD, None, None)  # EGL_PLATFORM_SURFACELESS_MESA
+display = display or egl.eglGetDisplay(None)
+if not display or not egl.eglInitialize(display, None, None):
+    sys.exit(2)
+if not egl.eglBindAPI(0x30A2):  # EGL_OPENGL_API
+    sys.exit(2)
+# Major 4, minor 3, core profile, as Ghostty asks for (EGL_NO_CONFIG_KHR).
+attributes = (ctypes.c_int * 7)(0x3098, 4, 0x30FB, 3, 0x30FD, 1, 0x3038)
+context = egl.eglCreateContext(display, None, None, attributes)
+if context:
+    egl.eglDestroyContext(display, context)
+egl.eglTerminate(display)
+sys.exit(0 if context else 1)
+PY
+}
+
+ghostty_gl_marked() {
+    grep -qF "$GHOSTTY_GL_MARK" "$1" 2>/dev/null
+}
+
+ghostty_software_gl() {
+    local status=0 source dir file dropin
+    gl43_status || status=$?
+    if [ "$status" -eq 2 ]; then
+        echo "Could not check this GPU's OpenGL version; Ghostty is left as it is"
+        return 0
+    fi
+    if [ "$status" -eq 0 ]; then
+        # The GPU can do it now: take back a fallback an earlier run set up.
+        local removed=false
+        for file in "$GHOSTTY_GL_DROPIN" "$GHOSTTY_GL_DESKTOP"; do
+            if ghostty_gl_marked "$file"; then rm -f "$file" && removed=true; fi
+        done
+        rmdir "$(dirname "$GHOSTTY_GL_DROPIN")" 2>/dev/null || true
+        if $removed; then
+            systemctl --user daemon-reload 2>/dev/null || true
+            echo "This GPU has OpenGL 4.3 now, so Ghostty uses it again instead of software rendering"
+        fi
+        return 0
+    fi
+
+    dropin=$(printf '# %s\n# (see ghostty_software_gl in lib/components/apps.sh).\n[Service]\nEnvironment=LIBGL_ALWAYS_SOFTWARE=1' "$GHOSTTY_GL_MARK")
+    if [ "$(cat "$GHOSTTY_GL_DROPIN" 2>/dev/null)" != "$dropin" ]; then
+        mkdir -p "$(dirname "$GHOSTTY_GL_DROPIN")" || return 1
+        printf '%s\n' "$dropin" > "$GHOSTTY_GL_DROPIN" || return 1
+        systemctl --user daemon-reload 2>/dev/null || true
+        # A Ghostty service already running started without the variable, so it
+        # has no windows that work: restart it to pick the variable up. Only
+        # here, so a rerun never closes the terminal running install.sh.
+        systemctl --user try-restart app-com.mitchellh.ghostty.service 2>/dev/null || true
+    fi
+
+    # The desktop entry, unless the user has their own copy.
+    if [ -e "$GHOSTTY_GL_DESKTOP" ] && ! ghostty_gl_marked "$GHOSTTY_GL_DESKTOP"; then
+        echo "Left your own $GHOSTTY_GL_DESKTOP as it is"
+    else
+        for dir in /usr/local/share/applications /usr/share/applications; do
+            source="$dir/com.mitchellh.ghostty.desktop"
+            [ -f "$source" ] || continue
+            mkdir -p "$(dirname "$GHOSTTY_GL_DESKTOP")" || return 1
+            { echo "# $GHOSTTY_GL_MARK"
+              sed 's/^Exec=ghostty /Exec=env LIBGL_ALWAYS_SOFTWARE=1 ghostty /' "$source"
+            } > "$GHOSTTY_GL_DESKTOP" || return 1
+            break
+        done
+    fi
+    echo "This GPU can't give Ghostty OpenGL 4.3, so Ghostty renders in software (LIBGL_ALWAYS_SOFTWARE=1)"
+}
+
 # Ghostty's Nerd Font at 12pt, its blur and transparency (each unless its config
-# sets its own), Ghostty as the default terminal (xdg-terminals.list, GNOME's
-# setting and x-terminal-emulator), and pinned to the dock.
+# sets its own), software rendering where the GPU lacks OpenGL 4.3, Ghostty as
+# the default terminal (xdg-terminals.list, GNOME's setting and
+# x-terminal-emulator), and pinned to the dock.
 ghostty_setup() {
     have_any ghostty || { echo "Ghostty is not installed"; return 1; }
     python3 app-themes/apply.py --defaults ghostty || return 1
+    ghostty_software_gl || return 1
     prefer_alternative x-terminal-emulator '/ghostty$' "Ghostty the default terminal"
 }
 
