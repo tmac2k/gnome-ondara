@@ -3,6 +3,7 @@
 // a palette onto the menu, the focus border, and GNOME's own settings.
 
 import {KADOMO_THEMES, type RawTheme} from './themes-data.js';
+import {ONDARA_THEMES} from './ondara-themes.js';
 
 export type Mode = 'dark' | 'light';
 
@@ -185,7 +186,7 @@ export function fillPalette(raw: RawTheme): Palette {
     };
 }
 
-const BUNDLED = new Map(KADOMO_THEMES.map(t => [t.id, fillPalette(t)]));
+const BUNDLED = new Map([...KADOMO_THEMES, ...ONDARA_THEMES].map(t => [t.id, fillPalette(t)]));
 /** Themes imported at runtime (Omarchy's), by id. Never shadow a bundled theme. */
 let IMPORTED = new Map<string, Palette>();
 

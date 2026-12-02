@@ -39,8 +39,10 @@ for (const id of readdirSync(themesDir).sort()) {
     if (!existsSync(file))
         continue;
     const values = parse(readFileSync(file, 'utf8'));
-    // Kadomo's README names Rosé Pine with its accent.
-    const name = id === 'rose-pine' ? 'Rosé Pine' : id === 'mr-robot' ? 'Mr. Robot' : displayName(id);
+    // Kadomo's README names Rosé Pine with its accent. Solaris pairs with
+    // Ondara's own Solaris - Light (src/core/menu/ondara-themes.ts).
+    const NAMES = {'rose-pine': 'Rosé Pine', 'mr-robot': 'Mr. Robot', 'solaris': 'Solaris - Dark'};
+    const name = NAMES[id] ?? displayName(id);
     themes.push({id, name, values});
 }
 

@@ -179,10 +179,10 @@ describe('catalog and model', () => {
 });
 
 describe('palettes', () => {
-    it('ships all fourteen Kadomo themes', () => {
+    it('ships the fourteen Kadomo themes and Solaris - Light', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
             'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'gruvbox', 'hackerman', 'mr-robot',
-            'robzee84', 'rose-pine', 'solaris', 'sora', 'synthwave', 'tmac2k', 'white',
+            'robzee84', 'rose-pine', 'solaris', 'solaris-light', 'sora', 'synthwave', 'tmac2k', 'white',
         ]);
     });
 
