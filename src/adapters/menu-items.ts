@@ -325,7 +325,7 @@ function dockIconItems(ctx: MenuContext): MenuItem[] {
     return items;
 }
 
-/** Appearance › Backgrounds: the current theme's wallpapers, its solid color, and its folder. */
+/** Appearance › Backgrounds: Next Background, then the current theme's wallpapers, its solid color, and its folder. */
 function backgroundItems(ctx: MenuContext): MenuItem[] {
     const p = ctx.theme.current;
     const list = ctx.theme.backgrounds();
@@ -343,6 +343,22 @@ function backgroundItems(ctx: MenuContext): MenuItem[] {
         keepOpen: true,
         run: () => ctx.theme.setBackground(path),
     }));
+    if (list.length > 1) {
+        const at = list.indexOf(showing ?? '');
+        items.push({
+            id: 'look:next-background',
+            title: 'Next Background',
+            subtitle: `The ${p.name} theme's next wallpaper`,
+            kind: 'action',
+            parent: Categories.backgrounds,
+            order: -1,
+            icon: 'preferences-desktop-wallpaper-symbolic',
+            keywords: ['wallpaper', 'background', 'desktop'],
+            hint: at >= 0 ? `${at + 1}/${list.length}` : `–/${list.length}`,
+            keepOpen: true,
+            run: () => ctx.theme.nextBackground(),
+        });
+    }
     items.push({
         id: 'background:solid',
         title: 'Solid Color',
@@ -366,22 +382,6 @@ function backgroundItems(ctx: MenuContext): MenuItem[] {
         keywords: ['wallpaper', 'background', 'folder', 'add', 'images'],
         run: () => ctx.theme.openBackgroundsFolder(),
     });
-    if (list.length > 1) {
-        const at = list.indexOf(showing ?? '');
-        items.push({
-            id: 'look:next-background',
-            title: 'Next Background',
-            subtitle: `The ${p.name} theme's next wallpaper`,
-            kind: 'action',
-            parent: Categories.appearance,
-            order: 2,
-            icon: 'preferences-desktop-wallpaper-symbolic',
-            keywords: ['wallpaper', 'background', 'desktop'],
-            hint: at >= 0 ? `${at + 1}/${list.length}` : `–/${list.length}`,
-            keepOpen: true,
-            run: () => ctx.theme.nextBackground(),
-        });
-    }
     return items;
 }
 

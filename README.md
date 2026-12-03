@@ -77,7 +77,8 @@ different icon theme, Ondara leaves it alone.
 
 Each theme remembers its own background. Pick one under **Appearance ›
 Backgrounds** in the Super menu or in Preferences, or choose the theme's solid
-color. Wallpapers live in `~/.local/share/ondara/backgrounds/<theme>/`; the
+color. When the theme has more than one wallpaper, **Next Background** at the
+top of that menu steps through them. Wallpapers live in `~/.local/share/ondara/backgrounds/<theme>/`; the
 installer copies the bundled ones from `themes/` there, leaving any files
 you already have in place.
 Use **Add Backgrounds…** in the menu to open that folder, or **Add Image…** in
