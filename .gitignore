@@ -4,3 +4,8 @@ dist/
 *.zip
 __pycache__/
 src/core/menu/bundled-themes.ts
+
+# Wallpaper generation scratch (tools/wallpaper-gen): raw ChatGPT originals and working files
+tools/wallpaper-gen/raw/
+tools/wallpaper-gen/out/
+tools/wallpaper-gen/sheet.jpg
