@@ -406,8 +406,9 @@ export class ThemeService {
         let changed = false;
         for (const [from, to] of Object.entries(RENAMED_THEMES)) {
             if (from in map) {
+                // A wallpaper named for its theme (glacier-01-…) was renamed with it.
                 if (!(to in map))
-                    map[to] = map[from];
+                    map[to] = from === 'glacier' ? map[from].replace(/^glacier-/, 'sora-') : map[from];
                 delete map[from];
                 changed = true;
             }

@@ -200,10 +200,10 @@ describe('palettes', () => {
     it('ships the bundled themes', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
             'ayu-mirage', 'catppuccin', 'catppuccin-latte', 'dark', 'dracula', 'everforest',
-            'everforest-light', 'flexoki-light', 'github-dark', 'github-light', 'glacier', 'gruvbox',
+            'everforest-light', 'flexoki-light', 'github-dark', 'github-light', 'gruvbox',
             'gruvbox-light', 'hackerman', 'kanagawa', 'kanagawa-lotus', 'monokai-pro', 'neon', 'night-owl',
             'night-shift', 'nightfox', 'nord', 'one-dark', 'one-light', 'palenight', 'rose-pine',
-            'solaris-dark', 'solaris-light', 'solarized-dark', 'solarized-light',
+            'solaris-dark', 'solaris-light', 'solarized-dark', 'solarized-light', 'sora',
             'tokyo-night', 'tokyo-night-day', 'white',
         ]);
     });

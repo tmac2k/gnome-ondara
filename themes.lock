@@ -1,3 +1,3 @@
 # The ondara-themes release this checkout ships (scripts/pin-themes.sh writes it).
-version=0.3.0
-sha256=ccd60938d1fc9a85a857db6ec6d155e0f81fe487d3b9f00cf3ced3eae0b54e64
+version=0.4.0
+sha256=6a938acb33f0e3c1100d8e66f9a380668e980562cac82cac41ceee859087148e

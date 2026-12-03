@@ -323,10 +323,16 @@ BG_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/ondara/backgrounds"
 copy_wallpapers() {
     local src rel added=0 pair
     [ -d themes/themes ] || return 0
-    for pair in mr-robot:night-shift solaris:solaris-dark sora:glacier tmac2k:neon; do
+    for pair in mr-robot:night-shift solaris:solaris-dark glacier:sora tmac2k:neon; do
         if [ -d "$BG_DEST/${pair%%:*}" ] && [ ! -e "$BG_DEST/${pair#*:}" ]; then
             mv "$BG_DEST/${pair%%:*}" "$BG_DEST/${pair#*:}" || return 1
         fi
+    done
+    # Sora was Glacier: its numbered wallpapers take the new name too.
+    for src in "$BG_DEST"/sora/glacier-0*; do
+        [ -f "$src" ] || continue
+        rel=${src##*/}
+        [ -e "$BG_DEST/sora/sora-${rel#glacier-}" ] || mv "$src" "$BG_DEST/sora/sora-${rel#glacier-}" || return 1
     done
     # themes/themes/<theme>/backgrounds/<image> goes to $BG_DEST/<theme>/<image>.
     while IFS= read -r -d '' src; do

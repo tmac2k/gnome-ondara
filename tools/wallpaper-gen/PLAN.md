@@ -17,7 +17,7 @@ at /home/tmac2k/Code/ondara-themes; `process.py` writes there, and tmac2k is `ne
 ## Status (paused 2026-12-03, ChatGPT image limit reached)
 
 **Done (21/33), released in ondara-themes 0.3.0:** ayu-mirage, catppuccin, dark, dracula, everforest,
-github-dark, glacier, gruvbox, hackerman, kanagawa, palenight, monokai-pro, night-owl,
+github-dark, sora, gruvbox, hackerman, kanagawa, palenight, monokai-pro, night-owl,
 night-shift, nightfox, nord, one-dark, solaris-dark, solarized-dark, tmac2k, tokyo-night.
 
 **Partial:** catppuccin-latte has 01–04. Resume it in its chat to make 05–06:

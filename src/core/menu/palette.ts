@@ -37,7 +37,7 @@ export interface MenuColors {
 export const DEFAULT_THEME = 'neon';
 
 /** Theme ids that were renamed: old id -> new id. A saved setting with an old id moves to the new one. */
-export const RENAMED_THEMES: Readonly<Record<string, string>> = {'mr-robot': 'night-shift', 'solaris': 'solaris-dark', 'sora': 'glacier', 'tmac2k': 'neon'};
+export const RENAMED_THEMES: Readonly<Record<string, string>> = {'mr-robot': 'night-shift', 'solaris': 'solaris-dark', 'glacier': 'sora', 'tmac2k': 'neon'};
 
 // ---------------------------------------------------------------- color math
 

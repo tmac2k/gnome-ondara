@@ -50,7 +50,6 @@ Most themes already have a set in these styles; new work can extend a series or 
 | [Dracula](#dracula) | `dracula` | dark | `#282a36` | `#f8f8f2` | `#bd93f9` | `#bd93f9` → `#ff79c6` |
 | [Everforest](#everforest) | `everforest` | dark | `#2c353a` | `#d3c6aa` | `#7fbbb3` | `#7fbbb3` → `#a7c080` |
 | [GitHub Dark](#github-dark) | `github-dark` | dark | `#0d1117` | `#e6edf3` | `#58a6ff` | `#58a6ff` → `#bc8cff` |
-| [Glacier](#glacier) | `glacier` | dark | `#0e1018` | `#c8d0e0` | `#80c8e0` | `#80c8e0` → `#b0a0d8` |
 | [Gruvbox](#gruvbox) | `gruvbox` | dark | `#282828` | `#ebdbb2` | `#d79921` | `#fabd2f` → `#fe8019` |
 | [Hackerman](#hackerman) | `hackerman` | dark | `#0b0c16` | `#ddf7ff` | `#82fb9c` | `#26a269` → `#2ec27e` |
 | [Kanagawa](#kanagawa) | `kanagawa` | dark | `#1f1f28` | `#dcd7ba` | `#7e9cd8` | `#7e9cd8` → `#957fb8` |
@@ -64,6 +63,7 @@ Most themes already have a set in these styles; new work can extend a series or 
 | [Solaris - Dark](#solaris-dark) | `solaris-dark` | dark | `#1b1226` | `#ddd3e8` | `#b48ee6` | `#b48ee6` → `#6a5acd` |
 | [Solarized Dark](#solarized-dark) | `solarized-dark` | dark | `#002b36` | `#839496` | `#268bd2` | `#268bd2` → `#2aa198` |
 | [Neon](#neon) | `neon` | dark | `#000000` | `#d1d1d1` | `#ba5aff` | `#ba5aff` → `#5ac8ff` |
+| [Sora](#sora) | `sora` | dark | `#0e1018` | `#c8d0e0` | `#80c8e0` | `#80c8e0` → `#b0a0d8` |
 | [Tokyo Night](#tokyo-night) | `tokyo-night` | dark | `#1a1b26` | `#c0caf5` | `#7aa2f7` | `#7aa2f7` → `#bb9af7` |
 | [Catppuccin Latte](#catppuccin-latte) | `catppuccin-latte` | light | `#eff1f5` | `#4c4f69` | `#1e66f5` | `#8839ef` → `#1e66f5` |
 | [Everforest Light](#everforest-light) | `everforest-light` | light | `#fdf6e3` | `#5c6a72` | `#3a94c5` | `#3a94c5` → `#8da101` |
@@ -272,39 +272,6 @@ Most themes already have a set in these styles; new work can extend a series or 
 | Magenta | `#bc8cff` | `#c69dff` |
 
 **Existing wallpapers (14):** `0-plain.png`, `1-glow.png`, `2-horizon.png`, `3-drift.png`, `4-sweep.png`, `5-nebula.jpg`, `6-lowpoly-observatory.jpg`, `7-cyber-chip.jpg`, `github-dark-01-geometric.jpg`, `github-dark-02-pixel-art.jpg`, `github-dark-03-anime-landscape.jpg`, `github-dark-04-retro-poster.jpg`, `github-dark-05-painterly.jpg`, `github-dark-06-cinematic-scifi.jpg`
-
----
-
-<a id="glacier"></a>
-
-## Glacier
-
-**id:** `glacier` · **mode:** dark
-
-| Role | Hex |
-|---|---|
-| Background | `#0e1018` |
-| Darker background | `#07080d` |
-| Dark background | `#0a0c12` |
-| Lighter background | `#1e2430` |
-| Selection | `#1e2430` |
-| Muted | `#4a5468` |
-| Foreground | `#c8d0e0` |
-| Accent | `#80c8e0` |
-| Window border | `#80c8e0` → `#b0a0d8` |
-
-| Hue | Normal | Bright |
-|---|---|---|
-| Red | `#c46c78` | `#d88898` |
-| Orange | `#d0a888` | — |
-| Yellow | `#d4b878` | `#e0c888` |
-| Green | `#90c8a0` | `#a8d8b4` |
-| Cyan | `#78b8b0` | `#90d0c8` |
-| Blue | `#80c8e0` | `#98d8f0` |
-| Magenta | `#b0a0d8` | `#c4b4e8` |
-| Brown | `#d0909c` | — |
-
-**Existing wallpapers (27):** `0-dark-teal-vignette.jpg`, `0-glow.png`, `0-wall.png`, `1-glow.png`, `1-horizon.png`, `2-drift.png`, `6-lowpoly-icebergs-orca.jpg`, `7-cyber-shield.jpg`, `ai-waves-01.png`, `ai-waves-02.png`, `ai-waves-03.png`, `cinematic-teal-blurred-city-05.png`, `cinematic-teal-concrete-wall-04.png`, `cinematic-teal-diagonal-01.png`, `cinematic-teal-light-bars-03.png`, `cinematic-teal-lobby-wallpaper.png`, `cinematic-teal-particle-wave-08.png`, `cinematic-teal-rainy-street-06.png`, `glacier-01-geometric.jpg`, `glacier-02-pixel-art.jpg`, `glacier-03-anime-landscape.jpg`, `glacier-04-retro-poster.jpg`, `glacier-05-painterly.jpg`, `glacier-06-cinematic-scifi.jpg`, `midnight-blue-gradient.jpeg`, `navy-glow-gradient.jpg`, `teal-grunge-spotlight.jpg`
 
 ---
 
@@ -726,6 +693,39 @@ Most themes already have a set in these styles; new work can extend a series or 
 | Brown | `#685aff` | — |
 
 **Existing wallpapers (23):** `0-wallpaper_6_4k_3840x2160.png`, `1-neon-noir-overlook-with-sports-car.png`, `2-neon-waterfront-skyline-at-dusk.png`, `3-neon-rain-city-street.png`, `4-neon-magenta-cosmic-haze.png`, `6-lowpoly-eagle.jpg`, `7-cyber-hacker.jpg`, `Neon Reflections Over the Cyberpunk Skyline-2.png`, `Neon Skyline Over Reflective Terrace-1.png`, `neon-01-geometric.jpg`, `neon-02-pixel-art.jpg`, `neon-03-anime-landscape.jpg`, `neon-04-retro-poster.jpg`, `neon-05-painterly.jpg`, `neon-06-cinematic-scifi.jpg`, `Neon_Cyberpunk_Skyline_4K_3840x2160.png`, `Neon_Skyline_Terrace_4K_3840x2160.png`, `Rainy_Cyberpunk_Walkway_4K_3840x2160.png`, `UNIX_cyberpunk_wallpaper_4K_3840x2160.png`, `wallpaper_02_glass_pavilion_4k_3840x2160.png`, `wallpaper_05_4K_3840x2160.png`, `wallpaper_7_4k_3840x2160.png`, `wallpaper_10_4k_3840x2160.png`
+
+---
+
+<a id="sora"></a>
+
+## Sora
+
+**id:** `sora` · **mode:** dark
+
+| Role | Hex |
+|---|---|
+| Background | `#0e1018` |
+| Darker background | `#07080d` |
+| Dark background | `#0a0c12` |
+| Lighter background | `#1e2430` |
+| Selection | `#1e2430` |
+| Muted | `#4a5468` |
+| Foreground | `#c8d0e0` |
+| Accent | `#80c8e0` |
+| Window border | `#80c8e0` → `#b0a0d8` |
+
+| Hue | Normal | Bright |
+|---|---|---|
+| Red | `#c46c78` | `#d88898` |
+| Orange | `#d0a888` | — |
+| Yellow | `#d4b878` | `#e0c888` |
+| Green | `#90c8a0` | `#a8d8b4` |
+| Cyan | `#78b8b0` | `#90d0c8` |
+| Blue | `#80c8e0` | `#98d8f0` |
+| Magenta | `#b0a0d8` | `#c4b4e8` |
+| Brown | `#d0909c` | — |
+
+**Existing wallpapers (28):** `0-dark-teal-vignette.jpg`, `0-glow.png`, `0-sora-sky.png`, `0-wall.png`, `1-glow.png`, `1-horizon.png`, `2-drift.png`, `6-lowpoly-icebergs-orca.jpg`, `7-cyber-shield.jpg`, `ai-waves-01.png`, `ai-waves-02.png`, `ai-waves-03.png`, `cinematic-teal-blurred-city-05.png`, `cinematic-teal-concrete-wall-04.png`, `cinematic-teal-diagonal-01.png`, `cinematic-teal-light-bars-03.png`, `cinematic-teal-lobby-wallpaper.png`, `cinematic-teal-particle-wave-08.png`, `cinematic-teal-rainy-street-06.png`, `sora-01-geometric.jpg`, `sora-02-pixel-art.jpg`, `sora-03-anime-landscape.jpg`, `sora-04-retro-poster.jpg`, `sora-05-painterly.jpg`, `sora-06-cinematic-scifi.jpg`, `midnight-blue-gradient.jpeg`, `navy-glow-gradient.jpg`, `teal-grunge-spotlight.jpg`
 
 ---
 
