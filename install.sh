@@ -30,6 +30,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 source lib/tui.sh
+source lib/themes.sh
 source lib/pkg.sh
 source lib/components/extension.sh
 source lib/components/apps.sh
@@ -73,6 +74,7 @@ done
 ((EUID != 0)) || die "run this as your own user, not with sudo."
 command -v gsettings >/dev/null || die "Ondara is a GNOME Shell extension, and GNOME isn't here (no gsettings)."
 command -v python3 >/dev/null || die "Ondara needs python3."
+ensure_themes || die "Ondara's themes (ondara-themes) aren't here. In a clone, run: git submodule update --init"
 if paperwm="$(paperwm_enabled)"; then
     die "Ondara can't be installed while PaperWM is running. Turn it off (gnome-extensions disable $paperwm) and run ./install.sh again."
 fi

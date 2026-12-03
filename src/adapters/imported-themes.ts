@@ -8,7 +8,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {setImportedThemes} from '../core/menu/palette.js';
-import type {RawTheme} from '../core/menu/themes-data.js';
+import type {RawTheme} from '../core/menu/raw-theme.js';
 
 const ID = /^omarchy-[a-z0-9][a-z0-9-]{0,80}$/;
 const decoder = new TextDecoder();

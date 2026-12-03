@@ -1,8 +1,8 @@
 // Theme palettes (pure). Fills in the colors a theme leaves out, and maps
 // a palette onto the menu, the focus border, and GNOME's own settings.
 
-import {BASE_THEMES, type RawTheme} from './themes-data.js';
-import {ONDARA_THEMES} from './ondara-themes.js';
+import {BUNDLED_THEMES} from './bundled-themes.js';
+import type {RawTheme} from './raw-theme.js';
 
 export type Mode = 'dark' | 'light';
 
@@ -34,10 +34,10 @@ export interface MenuColors {
     warning: string;
 }
 
-export const DEFAULT_THEME = 'tmac2k';
+export const DEFAULT_THEME = 'neon';
 
 /** Theme ids that were renamed: old id -> new id. A saved setting with an old id moves to the new one. */
-export const RENAMED_THEMES: Readonly<Record<string, string>> = {'mr-robot': 'night-shift', 'solaris': 'solaris-dark', 'sora': 'glacier'};
+export const RENAMED_THEMES: Readonly<Record<string, string>> = {'mr-robot': 'night-shift', 'solaris': 'solaris-dark', 'sora': 'glacier', 'tmac2k': 'neon'};
 
 // ---------------------------------------------------------------- color math
 
@@ -191,7 +191,7 @@ export function fillPalette(raw: RawTheme): Palette {
     };
 }
 
-const BUNDLED = new Map([...BASE_THEMES, ...ONDARA_THEMES].map(t => [t.id, fillPalette(t)]));
+const BUNDLED = new Map(BUNDLED_THEMES.map(t => [t.id, fillPalette(t)]));
 /** Themes imported at runtime (Omarchy's), by id. Never shadow a bundled theme. */
 let IMPORTED = new Map<string, Palette>();
 

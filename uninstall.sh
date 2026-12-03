@@ -576,9 +576,11 @@ backgrounds = SHARE / "backgrounds"
 if PURGE:
     doomed_dirs, doomed_files = [SHARE], []
 else:
-    shipped = {blob(f) for f in (repo / "backgrounds").rglob("*") if f.is_file()}
-    history = out("git", "-C", str(repo), "rev-list", "--objects", "--all", "--", "backgrounds", timeout=120)
-    shipped |= {line.split()[0] for line in (history or "").splitlines()}
+    # Now in the themes submodule (ondara-themes); before that, in backgrounds/ here.
+    shipped = {blob(f) for f in (repo / "themes" / "themes").glob("*/backgrounds/*") if f.is_file()}
+    for where, path in ((repo, "backgrounds"), (repo / "themes", "themes")):
+        history = out("git", "-C", str(where), "rev-list", "--objects", "--all", "--", path, timeout=120) if (where / ".git").exists() else None
+        shipped |= {line.split()[0] for line in (history or "").splitlines()}
     imported = [d.name for d in (SHARE / "themes").iterdir() if d.is_dir()] if (SHARE / "themes").is_dir() else []
     doomed_dirs = [SHARE / "themes"] + [backgrounds / name for name in imported]
     doomed_files = [f for f in backgrounds.rglob("*")

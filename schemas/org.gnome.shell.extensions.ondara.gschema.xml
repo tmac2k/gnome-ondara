@@ -177,7 +177,7 @@
     <!-- Super menu and themes -->
     <key name="theme" type="s">
       <default>''</default>
-      <summary>Ondara theme (folder name, e.g. 'tmac2k'); empty until one is picked</summary>
+      <summary>Ondara theme (folder name, e.g. 'neon'); empty until one is picked</summary>
       <description>Styles the Super menu, focus border, workspace numbers, and supported apps. Picking a theme also sets GNOME's style, accent color and wallpaper.</description>
     </key>
     <key name="theme-backgrounds" type="a{ss}">

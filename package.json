@@ -1,13 +1,16 @@
 {
-  "name": "gnome-ondara",
+  "name": "ondara-gnome",
   "version": "0.1.0",
   "description": "Scrollable-tiling window manager for GNOME Shell",
   "private": true,
   "type": "module",
   "license": "GPL-2.0-or-later",
   "scripts": {
+    "gen-themes": "node scripts/gen-themes.mjs",
     "build": "scripts/build.sh",
+    "pretypecheck": "node scripts/gen-themes.mjs",
     "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/gen-themes.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "pack": "scripts/build.sh && mkdir -p dist && gnome-extensions pack build --force --extra-source=app-themes --extra-source=adapters --extra-source=core --extra-source=ui --extra-source=tiling.js --extra-source=menu.js --extra-source=icons --out-dir=dist",

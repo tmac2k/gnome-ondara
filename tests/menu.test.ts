@@ -200,7 +200,7 @@ describe('palettes', () => {
     it('ships the bundled themes', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
             'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'glacier', 'gruvbox', 'hackerman',
-            'night-shift', 'rose-pine', 'solaris-dark', 'solaris-light', 'tmac2k', 'white',
+            'neon', 'night-shift', 'rose-pine', 'solaris-dark', 'solaris-light', 'white',
         ]);
     });
 
@@ -228,8 +228,8 @@ describe('palettes', () => {
         expect(paletteById('solaris-dark')!.colors.color0).toBe(paletteById('solaris-dark')!.colors.background);
     });
 
-    it('maps tmac2k onto the menu template', () => {
-        const c = menuColors(paletteById('tmac2k')!);
+    it('maps neon onto the menu template', () => {
+        const c = menuColors(paletteById('neon')!);
         expect(c.background).toBe('#000000');
         expect(c.accent).toBe('#ba5aff');
         expect(c.selectionBackground).toBe('#2f2f2f');

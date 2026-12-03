@@ -8,7 +8,15 @@ from pathlib import Path
 import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
-TEMPLATES = Path(__file__).resolve().parent / "templates"
+HERE = Path(__file__).resolve().parent
+# Installed, templates/ holds both sets (build-app-themes.py merges them). In a
+# checkout, the shared ones are in the themes submodule (ondara-themes).
+TEMPLATE_DIRS = (HERE.parent / "themes" / "templates", HERE / "templates")
+STARSHIP_LAYOUT = "starship-layout.toml"
+
+# The render variables ondara-themes' templates expect from each platform. On
+# GNOME, editors and btop draw the theme's own background by default.
+PLATFORM_VARS = {"transparent": "0"}
 
 
 def mix(a, b, t):
@@ -50,20 +58,39 @@ def fill(expression, colors):
 
 
 def templates():
-    return {p.stem: p.read_text() for p in TEMPLATES.glob("*.tpl")}
+    """name -> text: the shared templates, then GNOME's own (which win), and the
+    Starship layout that the shared palette is added to."""
+    tpls = {}
+    for folder in TEMPLATE_DIRS:
+        tpls.update({p.stem: p.read_text() for p in folder.glob("*.tpl")})
+        if (folder / STARSHIP_LAYOUT).is_file():
+            tpls[STARSHIP_LAYOUT] = (folder / STARSHIP_LAYOUT).read_text()
+    return tpls
+
+
+def fill_all(template, colors):
+    return re.sub(r"{{([^{}]+)}}", lambda m: fill(m[1], colors), template)
 
 
 def render_theme(palette, folder, label, tpls=None):
     """Write one palette's app files into folder. Returns its VS Code theme (a dict)."""
     tpls = tpls if tpls is not None else templates()
-    colors = dict(palette["colors"], theme_name=palette["name"], theme_type=palette["mode"], mode=palette["mode"])
+    colors = dict(palette["colors"], theme_name=palette["name"], theme_type=palette["mode"], mode=palette["mode"],
+                  btop_main_bg=palette["colors"]["background"], **PLATFORM_VARS)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "label").write_text(label)
     (folder / "mode").write_text(palette["mode"])
     vscode = None
     for name, template in tpls.items():
-        rendered = re.sub(r"{{([^{}]+)}}", lambda m: fill(m[1], colors), template)
-        if name == "vscode-theme.json":
+        if name == STARSHIP_LAYOUT:
+            continue
+        rendered = fill_all(template, colors)
+        if name == "starship-palette.toml":
+            # The prompt: GNOME's layout, then the theme's colors as its palette.
+            roles = "".join(line + "\n" for line in rendered.splitlines() if re.match(r'^[a-z_]+ = "#[0-9a-f]{6}"$', line))
+            layout = fill_all(tpls.get(STARSHIP_LAYOUT, ""), colors)
+            (folder / "starship.toml").write_text(layout + "\n# Each color is nudged, if needed, until it reads on the theme's background.\n[palettes.ondara]\n" + roles)
+        elif name == "vscode-theme.json":
             vscode = json.loads(rendered)
             vscode["name"] = label
         else:

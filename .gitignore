@@ -3,3 +3,4 @@ build/
 dist/
 *.zip
 __pycache__/
+src/core/menu/bundled-themes.ts

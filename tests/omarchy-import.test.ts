@@ -44,7 +44,7 @@ o.store_theme("omarchy-b", "Omarchy B", "src", {"background": "#000000", "foregr
 print(json.dumps(None))`);
     expect(existsSync(join(root, 'data/ondara/backgrounds/omarchy-a/0-x.png'))).toBe(true);
     expect(py('print(json.dumps([t["id"] for t in o.installed()]))')).toEqual(['omarchy-a', 'omarchy-b']);
-    expect(py('print(json.dumps(o.uninstall(["omarchy-a", "../escape", "tmac2k"])))')).toEqual({removed: ['omarchy-a']});
+    expect(py('print(json.dumps(o.uninstall(["omarchy-a", "../escape", "neon"])))')).toEqual({removed: ['omarchy-a']});
     expect(existsSync(join(root, 'data/ondara/backgrounds/omarchy-a'))).toBe(false);
     expect(py('print(json.dumps(o.uninstall(["--all"])))')).toEqual({removed: ['omarchy-b']});
     expect(() => py('o.store_theme("../x", "X", "", {}, [])')).toThrow();

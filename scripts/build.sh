@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 rm -rf build
+node scripts/gen-themes.mjs
 npx tsc -p tsconfig.json
 rm -f build/env.d.js build/env.js
 

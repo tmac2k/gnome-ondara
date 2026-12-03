@@ -13,7 +13,9 @@ dest.mkdir()
 # apply.py renders imported (Omarchy) themes itself, so it needs the renderer too.
 for name in ("apply.py", "render.py", "omarchy.py"):
     shutil.copy(source / name, dest)
-shutil.copytree(source / "templates", dest / "templates")
+# The shared templates from the themes submodule, then Ondara for GNOME's own.
+shutil.copytree(source.parent / "themes" / "templates", dest / "templates")
+shutil.copytree(source / "templates", dest / "templates", dirs_exist_ok=True)
 
 # Package all palettes together so Code only installs the extension once.
 tpls = templates()

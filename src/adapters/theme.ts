@@ -179,7 +179,7 @@ export class ThemeService {
         return id ? paletteById(id) : null;
     }
 
-    /** The theme the menu uses: the chosen one, else the default (tmac2k). */
+    /** The theme the menu uses: the chosen one, else the default (neon). */
     get current(): Palette {
         return this.chosen ?? paletteById(DEFAULT_THEME)!;
     }

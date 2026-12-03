@@ -314,25 +314,28 @@ ghostty_setup() {
 
 # ---- Themes and wallpapers ----
 
-# Copy the bundled wallpapers into ~/.local/share/ondara/backgrounds/<theme>/.
+# Copy the themes' wallpapers (themes/, ondara-themes) into
+# ~/.local/share/ondara/backgrounds/<theme>/.
 # Files already there are left alone, so images the user added or replaced stay.
 # A renamed theme's folder moves to its new name first (RENAMED_THEMES in
 # src/core/menu/palette.ts), so images the user added there come along.
 BG_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/ondara/backgrounds"
 copy_wallpapers() {
     local src rel added=0 pair
-    [ -d backgrounds ] || return 0
-    for pair in mr-robot:night-shift solaris:solaris-dark sora:glacier; do
+    [ -d themes/themes ] || return 0
+    for pair in mr-robot:night-shift solaris:solaris-dark sora:glacier tmac2k:neon; do
         if [ -d "$BG_DEST/${pair%%:*}" ] && [ ! -e "$BG_DEST/${pair#*:}" ]; then
             mv "$BG_DEST/${pair%%:*}" "$BG_DEST/${pair#*:}" || return 1
         fi
     done
+    # themes/themes/<theme>/backgrounds/<image> goes to $BG_DEST/<theme>/<image>.
     while IFS= read -r -d '' src; do
-        rel=${src#backgrounds/}
+        rel=${src#themes/themes/}
+        rel=${rel%%/*}/${src##*/}
         [ -e "$BG_DEST/$rel" ] && continue
         mkdir -p "$BG_DEST/$(dirname "$rel")" || return 1
         cp "$src" "$BG_DEST/$rel" && added=$((added + 1))
-    done < <(find backgrounds -type f -print0)
+    done < <(find themes/themes -path '*/backgrounds/*' -type f ! -name '.*' -print0)
     echo "Added $added theme wallpapers to $BG_DEST"
 }
 

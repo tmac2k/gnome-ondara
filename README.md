@@ -50,6 +50,9 @@ to Scrolling, your previous column layout comes back.
 ## Themes
 
 Open the Super menu with **Super+Space** and choose **Appearance → Themes**.
+The themes, their wallpapers and the app templates come from
+[ondara-themes](https://github.com/tmac2k/ondara-themes), shared with Ondara
+for macOS; Neon is the default.
 The swatches show each palette. Press Enter or click a theme to apply it to
 the menu, focus border, workspace numbers, and supported apps.
 
@@ -75,7 +78,7 @@ different icon theme, Ondara leaves it alone.
 Each theme remembers its own background. Pick one under **Appearance ›
 Backgrounds** in the Super menu or in Preferences, or choose the theme's solid
 color. Wallpapers live in `~/.local/share/ondara/backgrounds/<theme>/`; the
-installer copies the bundled ones from `backgrounds/` there, leaving any files
+installer copies the bundled ones from `themes/` there, leaving any files
 you already have in place.
 Use **Add Backgrounds…** in the menu to open that folder, or **Add Image…** in
 Preferences to copy images into it.
@@ -145,8 +148,15 @@ screen); 0 brings back GNOME's behavior.
 To install from a fresh clone:
 
 ```sh
+git clone --recurse-submodules https://github.com/tmac2k/ondara-gnome.git
+cd ondara-gnome
 ./install.sh
 ```
+
+`themes/` is the [ondara-themes](https://github.com/tmac2k/ondara-themes)
+submodule. The installer checks it out if the clone doesn't have it yet, or,
+without git, downloads the release pinned in `themes.lock` and checks its
+SHA-256. `scripts/pin-themes.sh X.Y.Z` moves to a newer themes release.
 
 The installer asks what to set up, in three categories. Space turns a category
 on or off; **Advanced** lists every item to turn on or off one by one. Software
@@ -277,10 +287,11 @@ For development, you need Node.js 18+ with npm, `glib-compile-schemas`, and
 `gnome-extensions`:
 
 ```sh
+git submodule update --init   # themes/ (ondara-themes), if you cloned without it
 npm install
 npm test             # unit tests for the pure layout engine (Vitest)
 npm run typecheck    # tsc against @girs GNOME typings
-npm run build        # compile to build/
+npm run build        # compile to build/ (and generate src/core/menu/bundled-themes.ts from themes/)
 npm run install-ext  # same as ./install.sh
 npm run pack         # zip for extensions.gnome.org, written to dist/
 ```

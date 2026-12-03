@@ -46,7 +46,7 @@ it('switches app palettes without replacing personal settings or duplicating sta
     writeFileSync(settings, '{\n' + personal + '\n}');
     const bashrc = join(root, '.bashrc');
     writeFileSync(bashrc, 'export STARSHIP_CONFIG=elsewhere.toml\n');
-    for (const id of ['tmac2k', 'catppuccin-latte', 'catppuccin-latte']) {
+    for (const id of ['neon', 'catppuccin-latte', 'catppuccin-latte']) {
         execFileSync(python, [join(bundle, 'apply.py'), id], {
             stdio: 'inherit',
             env: {HOME: root, PATH: bin, XDG_CONFIG_HOME: config, XDG_RUNTIME_DIR: root, TMPDIR: root},
@@ -324,7 +324,7 @@ it('renders and applies an imported Omarchy theme from the palette it is sent', 
 it('rejects a palette whose id is not an imported theme', () => {
     const home = mkdtempSync(join(root, 'bad-'));
     expect(() => execFileSync(python, [join(bundle, 'apply.py'), '--palette'], {
-        input: JSON.stringify({...paletteById('tmac2k')!, id: '../../etc'}),
+        input: JSON.stringify({...paletteById('neon')!, id: '../../etc'}),
         stdio: ['pipe', 'ignore', 'ignore'],
         env: {HOME: home, PATH: bin, XDG_CONFIG_HOME: join(home, 'config'), XDG_STATE_HOME: join(home, 'state')},
     })).toThrow();
@@ -397,7 +397,7 @@ elif verb == 'read' and os.path.exists(stored):
     writeFileSync(btop, 'color_theme = "Nord"\nupdate_ms = 900\n');
     writeFileSync(htop, 'color_scheme=6\n');
     writeFileSync(code, '{\n    "workbench.colorTheme": "Solarized Dark",\n    "editor.fontSize": 12\n}\n');
-    execFileSync(python, [join(bundle, 'apply.py'), 'tmac2k'], {stdio: 'inherit', env});
+    execFileSync(python, [join(bundle, 'apply.py'), 'neon'], {stdio: 'inherit', env});
     execFileSync(python, [join(bundle, 'apply.py'), 'catppuccin-latte'], {stdio: 'inherit', env});
     expect(readFileSync(code, 'utf8')).toContain('"workbench.colorTheme": "Ondara Catppuccin Latte"');
 
