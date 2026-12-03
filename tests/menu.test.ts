@@ -199,8 +199,12 @@ describe('catalog and model', () => {
 describe('palettes', () => {
     it('ships the bundled themes', () => {
         expect(allPalettes().map(p => p.id).sort()).toEqual([
-            'catppuccin', 'catppuccin-latte', 'dark', 'everforest', 'glacier', 'gruvbox', 'hackerman',
-            'neon', 'night-shift', 'rose-pine', 'solaris-dark', 'solaris-light', 'white',
+            'ayu-mirage', 'catppuccin', 'catppuccin-latte', 'dark', 'dracula', 'everforest',
+            'everforest-light', 'flexoki-light', 'github-dark', 'github-light', 'glacier', 'gruvbox',
+            'gruvbox-light', 'hackerman', 'kanagawa', 'kanagawa-lotus', 'monokai-pro', 'neon', 'night-owl',
+            'night-shift', 'nightfox', 'nord', 'one-dark', 'one-light', 'palenight', 'rose-pine',
+            'solaris-dark', 'solaris-light', 'solarized-dark', 'solarized-light',
+            'tokyo-night', 'tokyo-night-day', 'white',
         ]);
     });
 
@@ -221,7 +225,7 @@ describe('palettes', () => {
 
     it('makes ANSI black readable text on light themes', () => {
         // htop's Light Terminal scheme draws its process list in ANSI black.
-        for (const id of ['rose-pine', 'solaris-light', 'catppuccin-latte', 'white']) {
+        for (const id of ['rose-pine', 'solaris-light', 'catppuccin-latte', 'white', 'github-light', 'solarized-light', 'flexoki-light']) {
             const c = paletteById(id)!.colors;
             expect(c.color0, id).toBe(c.foreground);
         }

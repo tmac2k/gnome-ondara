@@ -2,20 +2,16 @@
 // imports here). Each theme's wallpapers live in
 // ~/.local/share/ondara/backgrounds/<theme>/, and the `theme-backgrounds`
 // setting remembers which one each theme uses: a file name, or '' for the
-// theme's solid background color. A theme with no entry uses its entry in
-// DEFAULT_BACKGROUNDS if that file is installed, else its first image.
+// theme's solid background color. A theme with no entry uses the wallpaper its
+// colors.toml names (ondara-themes) if that file is installed, else its first image.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {BUNDLED_WALLPAPERS} from '../core/menu/bundled-themes.js';
+
 const IMAGE_TYPES = /\.(png|jpe?g|webp|svg)$/i;
 const KEY = 'theme-backgrounds';
-
-/** Wallpapers a theme starts with when it isn't the first image in name order. */
-const DEFAULT_BACKGROUNDS: Readonly<Record<string, string>> = {
-    glacier: 'cinematic-teal-lobby-wallpaper.png',
-    hackerman: 'cinematic-teal-lobby-wallpaper.png',
-};
 
 export function backgroundsDir(themeId: string): string {
     return GLib.build_filenamev([GLib.get_user_data_dir(), 'ondara', 'backgrounds', themeId]);
@@ -59,7 +55,7 @@ export function chosenBackground(settings: Gio.Settings, themeId: string): strin
     if (entry === '')
         return null;
     const named = (name: string | undefined) => list.find(p => GLib.path_get_basename(p) === name);
-    return named(entry) ?? named(DEFAULT_BACKGROUNDS[themeId]) ?? list[0] ?? null;
+    return named(entry) ?? named(BUNDLED_WALLPAPERS[themeId]) ?? list[0] ?? null;
 }
 
 /** Remember a theme's wallpaper: a path from listBackgrounds(), or null for the solid color. */
