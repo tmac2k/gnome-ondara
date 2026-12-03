@@ -37,9 +37,13 @@ export function listBackgrounds(themeId: string): string[] {
         .map(n => GLib.build_filenamev([backgroundsDir(themeId), n]));
 }
 
-/** "2-misty-lake.jpg" -> "Misty Lake". */
+/** "2-misty-lake.jpg" -> "Misty Lake"; "nord/nord-03-anime-landscape.jpg" -> "Anime Landscape". */
 export function backgroundLabel(path: string): string {
-    const base = GLib.path_get_basename(path).replace(IMAGE_TYPES, '').replace(/^\d+[-_ ]+/, '');
+    const theme = GLib.path_get_basename(GLib.path_get_dirname(path));
+    let base = GLib.path_get_basename(path).replace(IMAGE_TYPES, '');
+    if (theme && base.toLowerCase().startsWith(`${theme.toLowerCase()}-`))
+        base = base.slice(theme.length + 1);
+    base = base.replace(/^\d+[-_ ]+/, '');
     const words = base.split(/[-_ ]+/).filter(Boolean);
     return words.length ? words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : GLib.path_get_basename(path);
 }
