@@ -1,6 +1,6 @@
 // The Super menu panel (Super+Space): a keyboard-first launcher and command
 // menu. Type to search everything, or walk the categories with the arrow
-// keys. Corners are square; colors come from the current theme.
+// keys. Colors follow the selected theme row, falling back to the active theme.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -436,7 +436,7 @@ export class SuperMenu {
         const m = this._model;
         if (!m || !this._frame || !this._list || !this._inner)
             return;
-        const c = menuColors(this._host.palette());
+        const c = menuColors(m.selectedItem?.previewPalette ?? this._host.palette());
 
         const keys = m.showsKeys;
         const width = keys ? G.keysWidth : G.width;

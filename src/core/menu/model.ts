@@ -2,6 +2,7 @@
 // and effects back; nothing here touches GNOME.
 
 import {SearchIndex, type Searchable} from './search.js';
+import type {Palette} from './palette.js';
 import {boost, isFavorite, recordRun, toggleFavorite, type UsageData} from './usage.js';
 
 export const ROOT = 'root';
@@ -62,6 +63,8 @@ export interface MenuItem extends Searchable {
     layout?: 'keys';
     /** Colors drawn as a small swatch in place of an icon (theme rows). */
     swatch?: string[];
+    /** Palette shown on the menu while this theme row is selected. */
+    previewPalette?: Palette;
 }
 
 export type Row =

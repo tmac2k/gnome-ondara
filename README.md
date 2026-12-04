@@ -53,8 +53,9 @@ Open the Super menu with **Super+Space** and choose **Appearance → Themes**.
 The themes, their wallpapers and the app templates come from
 [ondara-themes](https://github.com/tmac2k/ondara-themes), shared with Ondara
 for macOS; Neon is the default.
-The swatches show each palette. Press Enter or click a theme to apply it to
-the menu, focus border, workspace numbers, and supported apps.
+Highlight a theme with the arrow keys or pointer to preview its colors in the
+menu. Press Enter or click to apply it to the menu, focus border, workspace
+numbers, and supported apps.
 
 Ondara sets the colors for btop, Ghostty, Vim, Neovim, and VS Code. htop uses
 the selected terminal palette in Ghostty, the default GNOME Terminal or

@@ -13,7 +13,7 @@ import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {githubRepoUrl, repoLabel} from '../core/github.js';
 import {formatAccels} from '../core/menu/keys.js';
 import {Categories, ROOT, type MenuItem} from '../core/menu/model.js';
-import {allPalettes} from '../core/menu/palette.js';
+import {allPalettes, paletteById} from '../core/menu/palette.js';
 import {backgroundLabel} from './backgrounds.js';
 import {DOCK_CHOICES, DOCK_EXTENSION_UUIDS, DOCK_ICON_SIZES, dockTransparencyLabel, type DockService, type DockTransparency} from './dock.js';
 import type {Action} from './keybindings.js';
@@ -108,6 +108,7 @@ function appearance(ctx: MenuContext): MenuItem[] {
         order: i,
         keywords: ['theme', p.mode, p.id],
         swatch: p.border.length > 1 ? p.border : [p.colors.accent, p.colors.background],
+        previewPalette: p,
         current: p.id === chosen,
         run: () => ctx.theme.apply(p.id),
     }));
@@ -183,6 +184,7 @@ function importItems(ctx: MenuContext): MenuItem[] {
         icon: installed.has(e.id) ? 'object-select-symbolic' : 'folder-download-symbolic',
         keywords: ['omarchy', 'import', kind],
         current: installed.has(e.id),
+        previewPalette: paletteById(e.id) ?? undefined,
         run: () => t.importThemes(kind, [key], e.name),
     });
     official.forEach((e, i) => e.slug && items.push(entry(e, Categories.importOfficial, 'official', e.slug, i)));
