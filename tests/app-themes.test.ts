@@ -85,11 +85,11 @@ it('gives btop a transparent background when the installer sets app defaults', (
     expect(readFileSync(btop, 'utf8')).toBe('theme_background = False\nupdate_ms = 900\n');
 });
 
-it('gives Ghostty the Nerd Font at 12pt with blur, keeping what the config already sets', () => {
+it('gives Ghostty the Nerd Font at 12pt with blur and padding but no title bar, keeping what the config already sets', () => {
     const home = mkdtempSync(join(root, 'ghostty-'));
     const ghostty = join(home, 'config/ghostty/config');
     mkdirSync(join(home, 'config/ghostty'), {recursive: true});
-    writeFileSync(ghostty, 'font-size = 14\n');
+    writeFileSync(ghostty, 'font-size = 14\nwindow-padding-x = 4\n');
     for (let i = 0; i < 2; i++) {
         execFileSync(python, [join(bundle, 'apply.py'), '--defaults'], {
             stdio: 'inherit',
@@ -97,7 +97,8 @@ it('gives Ghostty the Nerd Font at 12pt with blur, keeping what the config alrea
         });
     }
     expect(readFileSync(ghostty, 'utf8')).toBe(
-        'font-size = 14\nfont-family = "JetBrainsMono Nerd Font"\nbackground-blur = 20\nbackground-opacity = 0.75\n');
+        'font-size = 14\nwindow-padding-x = 4\nfont-family = "JetBrainsMono Nerd Font"\nbackground-blur = 20\n' +
+        'window-decoration = none\nwindow-padding-y = 12\nwindow-padding-balance = true\nbackground-opacity = 0.75\n');
 });
 
 it('gives GNOME its own fonts back, keeping a font the user chose', () => {

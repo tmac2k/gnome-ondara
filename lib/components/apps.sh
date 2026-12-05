@@ -301,8 +301,8 @@ ghostty_software_gl() {
     echo "This GPU can't give Ghostty OpenGL 4.3, so Ghostty renders in software (LIBGL_ALWAYS_SOFTWARE=1)"
 }
 
-# Ghostty's Nerd Font at 12pt, its blur and transparency (each unless its config
-# sets its own), software rendering where the GPU lacks OpenGL 4.3, Ghostty as
+# Ghostty's Nerd Font at 12pt, its blur and transparency, no title bar and 12px
+# of padding (each unless its config sets its own), software rendering where the GPU lacks OpenGL 4.3, Ghostty as
 # the default terminal (xdg-terminals.list, GNOME's setting and
 # x-terminal-emulator), and pinned to the dock.
 ghostty_setup() {

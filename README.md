@@ -211,8 +211,11 @@ What each part does:
   or on Debian and Ubuntu the community `.deb` from
   [ghostty-ubuntu](https://github.com/mkasberg/ghostty-ubuntu), on Fedora the
   [scottames/ghostty](https://copr.fedorainfracloud.org/coprs/scottames/ghostty/)
-  COPR (which uninstall.sh removes with Ghostty), or else its snap. It gets the Nerd Font at 12pt, a 20px background blur and 75% opacity,
-  each only when your Ghostty config doesn't set it already. It becomes the
+  COPR (which uninstall.sh removes with Ghostty), or else its snap. It gets the
+  Nerd Font at 12pt, a 20px background blur, 75% opacity, and no title bar
+  (`window-decoration = none`; move a window with Super+drag) with 12px of
+  balanced padding inside, each only when your Ghostty config doesn't set it
+  already. It becomes the
   default terminal (`~/.config/xdg-terminals.list`, GNOME's default-terminal
   setting, and on Debian and Ubuntu `x-terminal-emulator`) and is pinned to the
   dock. This happens once, so a terminal you pick afterwards stays, and so does
@@ -266,7 +269,7 @@ Every other setting Ondara changes goes back to what it was before Ondara
 first changed it: GNOME's light or dark style, accent color, icon theme and wallpaper, the
 dock's position, hiding, transparency and icon size, GNOME Terminal's and Ptyxis's
 colors, the lines Ondara set in Ghostty's, btop's and htop's configs (font,
-size, blur, opacity, theme, background, color scheme) and VS Code's color
+size, blur, opacity, window decoration, padding, theme, background, color scheme) and VS Code's color
 theme. Ondara records each one's earlier value in `~/.local/state/ondara/`
 when it first changes it. A setting you have changed yourself since stays as
 you set it. Settings changed by versions of Ondara from before it kept these

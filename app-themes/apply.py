@@ -581,10 +581,13 @@ def render_imported(palette):
 
 
 def ghostty_defaults():
-    # The Nerd Font at 12pt with a blurred, translucent background, unless the config says otherwise.
+    # The Nerd Font at 12pt with a blurred, translucent background, and no title bar but inner
+    # padding, each unless the config says otherwise.
     config = ghostty_config()
     text = read(config)
-    for key, value in (("font-family", '"JetBrainsMono Nerd Font"'), ("font-size", "12"), ("background-blur", "20")):
+    for key, value in (("font-family", '"JetBrainsMono Nerd Font"'), ("font-size", "12"), ("background-blur", "20"),
+                       ("window-decoration", "none"), ("window-padding-x", "12"), ("window-padding-y", "12"),
+                       ("window-padding-balance", "true")):
         if key == "font-family" and shutil.which("fc-list") and not output(["fc-list", "JetBrainsMono Nerd Font", "family"]):
             continue
         if not re.search(r"^[ \t]*" + re.escape(key) + r"[ \t]*=", text, re.M):
